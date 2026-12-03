@@ -46,16 +46,40 @@ export const normalizeItunesResult = (result: any): StandardAlbum => {
   };
 };
 
+export const normalizeDeezerResult = (result: any): StandardAlbum => {
+  const genres = result.genres?.data;
+
+  return {
+    id: `deezer-${result.id}`,
+    title: result.title || "Unknown Album",
+    artist: result.artist?.name || "Unknown Artist",
+    year:
+      typeof result.release_date === "string"
+        ? result.release_date.slice(0, 4)
+        : undefined,
+    genre: Array.isArray(genres)
+      ? genres.map((genre: any) => genre.name).filter(Boolean)
+      : undefined,
+    coverImage:
+      result.cover_xl || result.cover_big || result.cover || placeholderCoverImage,
+    source: "deezer",
+    deezerAlbumId: result.id,
+  };
+};
+
 export const normalizeResults = (
   discogsResults: any[] = [],
   itunesResults: any[] = [],
+  deezerResults: any[] = [],
 ): StandardAlbum[] => {
   console.log("Processing Discogs results:", discogsResults.length);
   console.log("Processing iTunes results:", itunesResults.length);
+  console.log("Processing Deezer results:", deezerResults.length);
 
   const normalized = [
     ...discogsResults.map(normalizeDiscogsResult),
     ...itunesResults.map(normalizeItunesResult),
+    ...deezerResults.map(normalizeDeezerResult),
   ];
   const uniqueResults = new Map<string, StandardAlbum>();
 

@@ -109,7 +109,11 @@ const AlbumCard = ({ album, skeleton, onSent }: AlbumCardProps) => {
                 : "bg-palette-paper text-palette-ink"
             }`}
           >
-            {album.source === "discogs" ? "Discogs" : "iTunes"}
+            {album.source === "discogs"
+              ? "Discogs"
+              : album.source === "itunes"
+                ? "iTunes"
+                : "Deezer"}
           </span>
         </div>
         <div className="mt-auto flex flex-wrap gap-4">

@@ -4,8 +4,8 @@ A tool built with Astro and React to reduce the manual work needed to populate t
 
 ## Features
 
-- **Album Search**: Search for albums on Discogs and iTunes
-- **Standardized Results**: Results from both APIs are normalized into a common format
+- **Album Search**: Search for albums on Discogs, iTunes, and Deezer
+- **Standardized Results**: Results from all search sources are normalized into a common format
 - **Pagination**: Navigate through large sets of results
 - **Notion Integration**: Send albums directly to Notion database
 - **Responsive Design**: Works on desktop and mobile devices
@@ -17,7 +17,7 @@ A tool built with Astro and React to reduce the manual work needed to populate t
 
 1. Node.js (v18 or later)
 2. pnpm (or npm/yarn)
-3. API keys from Discogs and Notion (iTunes search needs no API key)
+3. API keys from Discogs and Notion (iTunes and Deezer search need no API key)
 
 ### Setup
 
@@ -58,7 +58,7 @@ A tool built with Astro and React to reduce the manual work needed to populate t
 ### Searching for Albums
 
 1. Enter an album title (and optionally artist name) into the search input
-2. Select Discogs, iTunes, or both search sources
+2. Select Discogs, iTunes, Deezer, or any combination of search sources
 3. Click "Search" to find albums
 4. Navigate through pages using the pagination controls
 
@@ -82,6 +82,12 @@ A tool built with Astro and React to reduce the manual work needed to populate t
 - **Features**: Search albums and retrieve release date, genre, and artwork
 - **Authentication**: No API key required
 - **Results**: Up to 200 iTunes matches are fetched in one batch
+
+### Deezer API
+
+- **Endpoint**: Deezer Search and Album APIs, called through `/api/search`
+- **Features**: Search albums and retrieve release date, genre, and artwork
+- **Authentication**: No API key required
 
 ### Search API
 
@@ -115,7 +121,7 @@ src/
 
 - **Framework**: Astro 5.0.9 with React integration
 - **UI**: Tailwind CSS 3.4.3 with @tailwindcss/forms plugin
-- **API**: Discogs API, iTunes Search API, Notion API
+- **API**: Discogs API, iTunes Search API, Deezer API, Notion API
 - **Language**: TypeScript 5.4.5
 - **Package Manager**: pnpm 9.4.0
 

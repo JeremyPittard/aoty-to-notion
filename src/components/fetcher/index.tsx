@@ -24,7 +24,7 @@ const FetchForm = () => {
   const [albums, setAlbums] = useState<StandardAlbum[] | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [pagination, setPagination] = useState<PaginationInfo | null>(null);
-  const [sources, setSources] = useState<SearchSource[]>(["itunes"]);
+  const [sources, setSources] = useState<SearchSource[]>(["deezer"]);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [error, setError] = useState<string | null>(null);
   const [isCustomModalOpen, setIsCustomModalOpen] = useState(false);
@@ -258,7 +258,7 @@ const FetchForm = () => {
               <div className="space-y-2">
                 <span>Search sources:</span>
                 <div className="flex space-x-4">
-                  {(["discogs", "itunes"] as const).map((source) => (
+                  {(["discogs", "itunes", "deezer"] as const).map((source) => (
                     <label className="flex items-center" key={source}>
                       <input
                         type="checkbox"
@@ -266,7 +266,11 @@ const FetchForm = () => {
                         onChange={() => handleSourceToggle(source)}
                         className="mr-2 accent-palette-paper"
                       />
-                      {source === "itunes" ? "iTunes" : "Discogs"}
+                      {source === "itunes"
+                        ? "iTunes"
+                        : source === "deezer"
+                          ? "Deezer"
+                          : "Discogs"}
                     </label>
                   ))}
                 </div>

@@ -16,13 +16,13 @@ export const POST: APIRoute = async ({ request }) => {
     const body = await request.json();
     const {
       albumName,
-      sources: requestedSources = ["itunes"],
+      sources: requestedSources = ["deezer"],
       page = 1,
       perPage = 20,
     } = body;
     const sources: SearchSource[] = requestedSources.filter(
       (source: string): source is SearchSource =>
-        source === "discogs" || source === "itunes",
+        source === "discogs" || source === "itunes" || source === "deezer",
     );
     console.log("Search request:", { albumName, sources, page, perPage });
 
@@ -35,46 +35,92 @@ export const POST: APIRoute = async ({ request }) => {
 
     const sourceResponses: SourceResponse[] = await Promise.all(
       sources
-        .filter((source) => source === "discogs" || page === 1)
+        .filter((source) => source !== "itunes" || page === 1)
         .map(async (source) => {
-        const apiName = source === "itunes" ? "iTunes" : "Discogs";
+          const apiName =
+            source === "itunes"
+              ? "iTunes"
+              : source === "deezer"
+                ? "Deezer"
+                : "Discogs";
 
-        try {
-          const url =
-            source === "discogs"
-              ? `https://api.discogs.com/database/search?q=${encodeURIComponent(
-                  albumName,
-                )}&type=master&sort=year&sort_order=desc&page=${page}&per_page=${perPage}`
-              : `https://itunes.apple.com/search?term=${encodeURIComponent(
-                  albumName,
-                )}&media=music&entity=album&limit=200`;
-          const headers =
-            source === "discogs"
-              ? {
-                  Authorization: `Discogs token=${import.meta.env.DISCOGS_TOKEN}`,
-                  "Content-Type": "application/json",
-                }
-              : { "Content-Type": "application/json" };
-          const response = await fetch(url, { method: "GET", headers });
-          const data = await response.json();
+          try {
+            const url =
+              source === "discogs"
+                ? `https://api.discogs.com/database/search?q=${encodeURIComponent(
+                    albumName,
+                  )}&type=master&sort=year&sort_order=desc&page=${page}&per_page=${perPage}`
+                : source === "itunes"
+                  ? `https://itunes.apple.com/search?term=${encodeURIComponent(
+                      albumName,
+                    )}&media=music&entity=album&limit=200`
+                  : `https://api.deezer.com/search/album?q=${encodeURIComponent(
+                      albumName,
+                    )}&limit=${perPage}&index=${(page - 1) * perPage}`;
+            const requestOptions: RequestInit = { method: "GET" };
 
-          console.log(`Single API response from ${apiName}:`, data);
-          if (!response.ok) {
-            throw new Error(`Request failed with status ${response.status}`);
+            if (source === "discogs") {
+              requestOptions.headers = {
+                Authorization: `Discogs token=${import.meta.env.DISCOGS_TOKEN}`,
+                "Content-Type": "application/json",
+              };
+            }
+
+            const response = await fetch(url, requestOptions);
+            let data = await response.json();
+
+            console.log(`Single API response from ${apiName}:`, data);
+            if (!response.ok || data.error) {
+              throw new Error(
+                data.error?.message || `Request failed with status ${response.status}`,
+              );
+            }
+
+            if (source === "deezer") {
+              const searchResults = Array.isArray(data.data) ? data.data : [];
+              const detailedResults = await Promise.all(
+                searchResults.map(async (album: any) => {
+                  try {
+                    const detailResponse = await fetch(
+                      `https://api.deezer.com/album/${album.id}`,
+                    );
+                    const detailData = await detailResponse.json();
+
+                    if (!detailResponse.ok || detailData.error) {
+                      console.error(
+                        `Deezer album detail request failed for ${album.id}:`,
+                        detailData.error || detailResponse.status,
+                      );
+                      return album;
+                    }
+
+                    return { ...album, ...detailData };
+                  } catch (error) {
+                    console.error(
+                      `Deezer album detail request failed for ${album.id}:`,
+                      error,
+                    );
+                    return album;
+                  }
+                }),
+              );
+              data = { ...data, results: detailedResults };
+            }
+
+            return { source, data };
+          } catch (error) {
+            console.error(`${apiName} API request failed:`, error);
+            return { source, data: null };
           }
-
-          return { source, data };
-        } catch (error) {
-          console.error(`${apiName} API request failed:`, error);
-          return { source, data: null };
-        }
-      }),
+        }),
     );
 
     let discogsResults: any[] = [];
     let itunesResults: any[] = [];
+    let deezerResults: any[] = [];
     let discogsPagination;
     let itunesPagination;
+    let deezerPagination;
 
     for (const { source, data } of sourceResponses) {
       if (!data) continue;
@@ -89,7 +135,7 @@ export const POST: APIRoute = async ({ request }) => {
             totalItems: data.pagination.items,
           };
         }
-      } else {
+      } else if (source === "itunes") {
         itunesResults = Array.isArray(data.results) ? data.results : [];
         itunesPagination = {
           page: 1,
@@ -97,11 +143,28 @@ export const POST: APIRoute = async ({ request }) => {
           totalPages: 1,
           totalItems: data.resultCount ?? itunesResults.length,
         };
+      } else {
+        deezerResults = Array.isArray(data.results) ? data.results : [];
+        const totalItems = Number(data.total) || deezerResults.length;
+        deezerPagination = {
+          page,
+          perPage,
+          totalPages: Math.ceil(totalItems / perPage),
+          totalItems,
+        };
       }
     }
 
-    const normalizedResults = normalizeResults(discogsResults, itunesResults);
-    const sourcePagination = [discogsPagination, itunesPagination].filter(Boolean);
+    const normalizedResults = normalizeResults(
+      discogsResults,
+      itunesResults,
+      deezerResults,
+    );
+    const sourcePagination = [
+      discogsPagination,
+      itunesPagination,
+      deezerPagination,
+    ].filter(Boolean);
     const pagination = sourcePagination.length
       ? {
           page,
@@ -114,7 +177,14 @@ export const POST: APIRoute = async ({ request }) => {
         }
       : undefined;
 
-    console.log("Processed results - Discogs:", discogsResults.length, "iTunes:", itunesResults.length);
+    console.log(
+      "Processed results - Discogs:",
+      discogsResults.length,
+      "iTunes:",
+      itunesResults.length,
+      "Deezer:",
+      deezerResults.length,
+    );
     console.log("Normalized results:", normalizedResults.length);
 
     return new Response(

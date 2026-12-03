@@ -1,4 +1,4 @@
-export type SearchSource = "discogs" | "itunes";
+export type SearchSource = "discogs" | "itunes" | "deezer";
 
 export interface StandardAlbum {
   id: string;
@@ -13,6 +13,7 @@ export interface StandardAlbum {
   discogsCatno?: string;
   discogsMasterId?: number;
   itunesCollectionId?: number;
+  deezerAlbumId?: number;
 }
 
 export interface SentAlbum {
