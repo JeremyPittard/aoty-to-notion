@@ -4,9 +4,8 @@ A tool built with Astro and React to reduce the manual work needed to populate t
 
 ## Features
 
-- **Dual API Search**: Search for albums on both Discogs and Last.fm
-- **Standardized Results**: Results from all APIs are normalized into a common format
-- **Advanced Filtering**: Filter search results by API source
+- **Album Search**: Search for albums on Discogs and iTunes
+- **Standardized Results**: Results from both APIs are normalized into a common format
 - **Pagination**: Navigate through large sets of results
 - **Notion Integration**: Send albums directly to Notion database
 - **Responsive Design**: Works on desktop and mobile devices
@@ -18,7 +17,7 @@ A tool built with Astro and React to reduce the manual work needed to populate t
 
 1. Node.js (v18 or later)
 2. pnpm (or npm/yarn)
-3. API keys from Discogs, Last.fm, and Notion
+3. API keys from Discogs and Notion (iTunes search needs no API key)
 
 ### Setup
 
@@ -45,7 +44,6 @@ A tool built with Astro and React to reduce the manual work needed to populate t
 
    - **Notion**: Obtain from [Notion Integrations](https://www.notion.com/my-integrations)
    - **Discogs**: Obtain from [Discogs Developers](https://www.discogs.com/settings/developers)
-   - **Last.fm**: Obtain from [Last.fm API](https://www.last.fm/api/account/create)
 
 4. **Duplicate Notion template**:
 
@@ -60,10 +58,9 @@ A tool built with Astro and React to reduce the manual work needed to populate t
 ### Searching for Albums
 
 1. Enter an album title (and optionally artist name) into the search input
-2. Select which APIs to search (Discogs, Last.fm, or both)
-3. Choose how many results to display per page (10, 20, 50, or 100)
-4. Click "Search" to find albums
-5. Navigate through pages using the pagination controls
+2. Select Discogs, iTunes, or both search sources
+3. Click "Search" to find albums
+4. Navigate through pages using the pagination controls
 
 ### Sending to Notion
 
@@ -79,29 +76,29 @@ A tool built with Astro and React to reduce the manual work needed to populate t
 - **Features**: Search for master releases, get detailed album information, including genres and styles
 - **Rate Limits**: Discogs rate limits apply
 
-### Last.fm API
+### iTunes Search API
 
-- **Endpoint**: `/api/lastfm`
-- **Features**: Search for albums, get album artwork and basic information
-- **Rate Limits**: 500 calls per minute
+- **Endpoint**: Apple iTunes Search API, called through `/api/search`
+- **Features**: Search albums and retrieve release date, genre, and artwork
+- **Authentication**: No API key required
+- **Results**: Up to 200 iTunes matches are fetched in one batch
 
-### Combined Search
+### Search API
 
 - **Endpoint**: `/api/search`
-- **Features**: Search both APIs in parallel, normalize results, deduplicate results
+- **Features**: Search selected providers in parallel, normalize results, and deduplicate results
 
 ## Project Structure
 
 ```
 src/
 ├── components/          # React components
-│   ├── fetcher/        # Search form with filters and pagination
+│   ├── fetcher/        # Search form and pagination
 │   │   └── index.tsx
 │   └── album-card/     # Album details card
 │       └── index.tsx
 ├── services/           # API service layer
 │   ├── discogs.ts      # Discogs API types
-│   ├── lastfm.ts       # Last.fm API types
 │   ├── album-normalizer.ts  # Result normalization logic
 │   └── notion.ts       # Notion API integration
 ├── types/              # TypeScript type definitions
@@ -109,7 +106,6 @@ src/
 ├── pages/              # Astro pages
 │   ├── api/            # API endpoints
 │   │   ├── discogs.ts
-│   │   ├── lastfm.ts
 │   │   └── search.ts
 │   └── index.astro     # Main entry point
 └── env.d.ts            # Environment type definitions
@@ -119,7 +115,7 @@ src/
 
 - **Framework**: Astro 5.0.9 with React integration
 - **UI**: Tailwind CSS 3.4.3 with @tailwindcss/forms plugin
-- **API**: Discogs API, Last.fm API, Notion API
+- **API**: Discogs API, iTunes Search API, Notion API
 - **Language**: TypeScript 5.4.5
 - **Package Manager**: pnpm 9.4.0
 

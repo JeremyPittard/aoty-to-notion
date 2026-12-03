@@ -5,6 +5,7 @@ import type {
   PaginationInfo,
   SearchOptions,
   SentAlbum,
+  SearchSource,
 } from "../../types/album";
 import { defaultCoverImage, sendToNotion } from "../../services/notion";
 import AlbumCard from "../album-card";
@@ -12,13 +13,18 @@ import SuccessModal from "../success-modal";
 
 const sentAlbumsStorageKey = "aoty-sent-albums";
 const resultsPerPage = 20;
+const sortByReleaseYear = (albums: StandardAlbum[]) =>
+  [...albums].sort(
+    (albumA, albumB) =>
+      (Number(albumB.year) || 0) - (Number(albumA.year) || 0),
+  );
 
 const FetchForm = () => {
   const [albumTitle, setAlbumTitle] = useState<string>("");
   const [albums, setAlbums] = useState<StandardAlbum[] | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [pagination, setPagination] = useState<PaginationInfo | null>(null);
-  const [sources, setSources] = useState<("discogs" | "lastfm")[]>(["lastfm"]);
+  const [sources, setSources] = useState<SearchSource[]>(["itunes"]);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [error, setError] = useState<string | null>(null);
   const [isCustomModalOpen, setIsCustomModalOpen] = useState(false);
@@ -80,7 +86,7 @@ const FetchForm = () => {
 
   const fetchSearchResults = async (payload: {
     albumName: string;
-    sources?: ("discogs" | "lastfm")[];
+    sources?: SearchSource[];
     page?: number;
     perPage?: number;
   }) => {
@@ -154,10 +160,10 @@ const FetchForm = () => {
       });
       setAlbums((previousAlbums) => {
         const existingIds = new Set(previousAlbums?.map((album) => album.id));
-        return [
+        return sortByReleaseYear([
           ...(previousAlbums ?? []),
           ...data.albums.filter((album: StandardAlbum) => !existingIds.has(album.id)),
-        ];
+        ]);
       });
       setCurrentPage((page) => page + 1);
       setPagination(data.pagination);
@@ -184,11 +190,11 @@ const FetchForm = () => {
     return () => observer.disconnect();
   }, [albums, currentPage, error, isLoading, pagination]);
 
-  const handleSourceToggle = (source: "discogs" | "lastfm") => {
-    setSources((prev) =>
-      prev.includes(source)
-        ? prev.filter((s) => s !== source)
-        : [...prev, source]
+  const handleSourceToggle = (source: SearchSource) => {
+    setSources((previousSources) =>
+      previousSources.includes(source)
+        ? previousSources.filter((currentSource) => currentSource !== source)
+        : [...previousSources, source],
     );
   };
 
@@ -246,30 +252,23 @@ const FetchForm = () => {
                 name="name"
                 id="name"
                 onChange={(e) => setAlbumTitle(e.target.value)}
-                className="border p-2 rounded"
+                className="rounded border bg-palette-surface p-2 text-palette-paper"
               />
 
               <div className="space-y-2">
-                <label>Search Sources:</label>
+                <span>Search sources:</span>
                 <div className="flex space-x-4">
-                  <label className="flex items-center">
-                    <input
-                      type="checkbox"
-                      checked={sources.includes("discogs")}
-                      onChange={() => handleSourceToggle("discogs")}
-                      className="mr-2 accent-palette-paper"
-                    />
-                    Discogs
-                  </label>
-                  <label className="flex items-center">
-                    <input
-                      type="checkbox"
-                      checked={sources.includes("lastfm")}
-                      onChange={() => handleSourceToggle("lastfm")}
-                      className="mr-2 accent-palette-paper"
-                    />
-                    Last.fm
-                  </label>
+                  {(["discogs", "itunes"] as const).map((source) => (
+                    <label className="flex items-center" key={source}>
+                      <input
+                        type="checkbox"
+                        checked={sources.includes(source)}
+                        onChange={() => handleSourceToggle(source)}
+                        className="mr-2 accent-palette-paper"
+                      />
+                      {source === "itunes" ? "iTunes" : "Discogs"}
+                    </label>
+                  ))}
                 </div>
               </div>
 
@@ -318,7 +317,7 @@ const FetchForm = () => {
                 type="text"
                 required
                 autoFocus
-                className="rounded border border-palette-line p-2 font-normal"
+                className="rounded border border-palette-line bg-palette-surface p-2 font-normal text-palette-paper"
               />
             </label>
 
@@ -329,7 +328,7 @@ const FetchForm = () => {
                 name="customBandName"
                 type="text"
                 required
-                className="rounded border border-palette-line p-2 font-normal"
+                className="rounded border border-palette-line bg-palette-surface p-2 font-normal text-palette-paper"
               />
             </label>
 
@@ -343,7 +342,7 @@ const FetchForm = () => {
                 required
                 pattern="[0-9]{4}"
                 title="Enter a four-digit year"
-                className="rounded border border-palette-line p-2 font-normal"
+                className="rounded border border-palette-line bg-palette-surface p-2 font-normal text-palette-paper"
               />
             </label>
 
@@ -353,7 +352,7 @@ const FetchForm = () => {
                 id="customGenre"
                 name="customGenre"
                 type="text"
-                className="rounded border border-palette-line p-2 font-normal"
+                className="rounded border border-palette-line bg-palette-surface p-2 font-normal text-palette-paper"
               />
             </label>
 

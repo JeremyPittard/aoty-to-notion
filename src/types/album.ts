@@ -1,3 +1,5 @@
+export type SearchSource = "discogs" | "itunes";
+
 export interface StandardAlbum {
   id: string;
   title: string;
@@ -5,13 +7,12 @@ export interface StandardAlbum {
   year?: string;
   genre?: string[];
   coverImage: string;
-  source: "discogs" | "lastfm";
+  source: SearchSource;
   // Source-specific fields
   discogsId?: number;
   discogsCatno?: string;
   discogsMasterId?: number;
-  lastfmUrl?: string;
-  lastfmMbid?: string;
+  itunesCollectionId?: number;
 }
 
 export interface SentAlbum {
@@ -20,7 +21,6 @@ export interface SentAlbum {
   year: string;
   genre: string[];
   coverImage?: string;
-  source?: "discogs" | "lastfm";
   sentAt: string;
 }
 
@@ -32,7 +32,7 @@ export interface PaginationInfo {
 }
 
 export interface SearchOptions {
-  sources?: ("discogs" | "lastfm")[];
+  sources?: SearchSource[];
   page?: number;
   perPage?: number;
   genre?: string;
@@ -42,5 +42,5 @@ export interface SearchOptions {
 export interface SearchResults {
   albums: StandardAlbum[];
   pagination: PaginationInfo;
-  sources: ("discogs" | "lastfm")[];
+  sources: SearchSource[];
 }

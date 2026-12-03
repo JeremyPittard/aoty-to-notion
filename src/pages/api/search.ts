@@ -2,186 +2,119 @@ export const prerender = false;
 
 import type { APIRoute } from "astro";
 import { normalizeResults } from "../../services/album-normalizer";
+import type { SearchSource } from "../../types/album";
+
+type SourceResponse = {
+  source: SearchSource;
+  data: any | null;
+};
 
 export const POST: APIRoute = async ({ request }) => {
   console.log("Search API received request");
 
   try {
     const body = await request.json();
-    console.log("Request body:", body);
-
     const {
       albumName,
-      sources = ["lastfm"], // Default to Last.fm only since Discogs is failing
+      sources: requestedSources = ["itunes"],
       page = 1,
       perPage = 20,
     } = body;
+    const sources: SearchSource[] = requestedSources.filter(
+      (source: string): source is SearchSource =>
+        source === "discogs" || source === "itunes",
+    );
+    console.log("Search request:", { albumName, sources, page, perPage });
 
     if (!albumName) {
-      console.error("No album name provided");
       return new Response(JSON.stringify({ error: "Album name is required" }), {
         status: 400,
         headers: { "Content-Type": "application/json" },
       });
     }
 
-    const promises: Promise<any>[] = [];
+    const sourceResponses: SourceResponse[] = await Promise.all(
+      sources
+        .filter((source) => source === "discogs" || page === 1)
+        .map(async (source) => {
+        const apiName = source === "itunes" ? "iTunes" : "Discogs";
 
-    if (sources.includes("discogs")) {
-      promises.push(
-        fetch(
-          `https://api.discogs.com/database/search?q=${encodeURIComponent(
-            albumName,
-          )}&type=master&sort=date_added&sort_order=desc&page=${page}&per_page=${perPage}`,
-          {
-            method: "GET",
-            headers: {
-              Authorization: `Discogs token=${import.meta.env.DISCOGS_TOKEN}`,
-              "Content-Type": "application/json",
-            },
-          },
-        )
-          .then((res) => {
-            if (res.ok) {
-              return res.json();
-            }
-            console.error("Discogs API returned status:", res.status);
-            return { results: [] };
-          })
-          .catch((err) => {
-            console.error("Discogs API error:", err);
-            return { results: [] };
-          }),
-      );
-    }
-
-     if (sources.includes("lastfm")) {
-      promises.push(
-        fetch(
-          `https://ws.audioscrobbler.com/2.0/?method=album.search&album=${encodeURIComponent(
-            albumName,
-          )}&api_key=${
-            import.meta.env.LASTFM_API_KEY
-          }&format=json&page=${page}&limit=${perPage}`,
-          {
-            method: "GET",
-            headers: { "Content-Type": "application/json" },
-          },
-        ).then(async (res) => {
-          const searchData = await res.json();
-
-          // Fetch additional album info for limited results to get year and genre
-          if (searchData.results?.albummatches?.album) {
-            const enrichmentLimit = 5; // Limit to first 5 albums for enrichment
-            const albumsToEnrich = searchData.results.albummatches.album.slice(0, enrichmentLimit);
-            const albumPromises = albumsToEnrich.map(
-              async (album: any) => {
-                if (album.mbid) {
-                  try {
-                    const infoResponse = await fetch(
-                      `https://ws.audioscrobbler.com/2.0/?method=album.getInfo&mbid=${
-                        album.mbid
-                      }&api_key=${import.meta.env.LASTFM_API_KEY}&format=json`,
-                    );
-                    const infoData = await infoResponse.json();
-                    if (infoData.album) {
-                      return { ...album, ...infoData.album };
-                    }
-                  } catch (error) {
-                    console.error(
-                      `Error fetching album info for MBID ${album.mbid}:`,
-                      error,
-                    );
-                  }
+        try {
+          const url =
+            source === "discogs"
+              ? `https://api.discogs.com/database/search?q=${encodeURIComponent(
+                  albumName,
+                )}&type=master&sort=year&sort_order=desc&page=${page}&per_page=${perPage}`
+              : `https://itunes.apple.com/search?term=${encodeURIComponent(
+                  albumName,
+                )}&media=music&entity=album&limit=200`;
+          const headers =
+            source === "discogs"
+              ? {
+                  Authorization: `Discogs token=${import.meta.env.DISCOGS_TOKEN}`,
+                  "Content-Type": "application/json",
                 }
-                return album;
-              },
-            );
+              : { "Content-Type": "application/json" };
+          const response = await fetch(url, { method: "GET", headers });
+          const data = await response.json();
 
-            const enrichedAlbums = await Promise.all(albumPromises);
-            // Merge enriched albums back into original list
-            searchData.results.albummatches.album = [
-              ...enrichedAlbums,
-              ...searchData.results.albummatches.album.slice(enrichmentLimit)
-            ];
+          console.log(`Single API response from ${apiName}:`, data);
+          if (!response.ok) {
+            throw new Error(`Request failed with status ${response.status}`);
           }
 
-          return searchData;
-        }),
-      );
-    }
-
-    const results = await Promise.allSettled(promises);
+          return { source, data };
+        } catch (error) {
+          console.error(`${apiName} API request failed:`, error);
+          return { source, data: null };
+        }
+      }),
+    );
 
     let discogsResults: any[] = [];
-    let lastfmResults: any[] = [];
-    let discogsPagination: any;
-    let lastfmPagination: any;
+    let itunesResults: any[] = [];
+    let discogsPagination;
+    let itunesPagination;
 
-    results.forEach((result) => {
-      if (result.status === "fulfilled") {
-        const data = result.value;
-        console.log("Single API response:", data);
+    for (const { source, data } of sourceResponses) {
+      if (!data) continue;
 
-        // Parse Discogs results
-        if (data.results && Array.isArray(data.results)) {
-          discogsResults = data.results;
-          if (data.pagination) {
-            discogsPagination = {
-              page: data.pagination.page,
-              perPage: data.pagination.per_page,
-              totalPages: data.pagination.pages,
-              totalItems: data.pagination.items,
-            };
-          }
-        }
-
-        // Parse Last.fm results
-        if (
-          data.results?.albummatches?.album &&
-          Array.isArray(data.results.albummatches.album)
-        ) {
-          lastfmResults = data.results.albummatches.album;
-          lastfmPagination = {
-            page: (() => {
-              const startIndex =
-                parseInt(data.results["opensearch:startIndex"]) || 0;
-              const itemsPerPage =
-                parseInt(data.results["opensearch:itemsPerPage"]) || perPage;
-              return Math.floor(startIndex / itemsPerPage) + 1;
-            })(),
-            perPage:
-              parseInt(data.results["opensearch:itemsPerPage"]) || perPage,
-            totalPages: Math.ceil(
-              (parseInt(data.results["opensearch:totalResults"]) || 0) /
-                (parseInt(data.results["opensearch:itemsPerPage"]) || perPage),
-            ),
-            totalItems: parseInt(data.results["opensearch:totalResults"]) || 0,
+      if (source === "discogs") {
+        discogsResults = Array.isArray(data.results) ? data.results : [];
+        if (data.pagination) {
+          discogsPagination = {
+            page: data.pagination.page,
+            perPage: data.pagination.per_page,
+            totalPages: data.pagination.pages,
+            totalItems: data.pagination.items,
           };
         }
       } else {
-        console.error("API request failed:", result.reason);
+        itunesResults = Array.isArray(data.results) ? data.results : [];
+        itunesPagination = {
+          page: 1,
+          perPage: itunesResults.length,
+          totalPages: 1,
+          totalItems: data.resultCount ?? itunesResults.length,
+        };
       }
-    });
+    }
 
-    const sourcePagination = [lastfmPagination, discogsPagination].filter(Boolean);
+    const normalizedResults = normalizeResults(discogsResults, itunesResults);
+    const sourcePagination = [discogsPagination, itunesPagination].filter(Boolean);
     const pagination = sourcePagination.length
       ? {
           page,
           perPage,
           totalPages: Math.max(...sourcePagination.map((info) => info.totalPages)),
-          totalItems: sourcePagination.reduce((total, info) => total + info.totalItems, 0),
+          totalItems: sourcePagination.reduce(
+            (total, info) => total + info.totalItems,
+            0,
+          ),
         }
       : undefined;
 
-    console.log(
-      "Processed results - Discogs:",
-      discogsResults.length,
-      "Last.fm:",
-      lastfmResults.length,
-    );
-
-    const normalizedResults = normalizeResults(discogsResults, lastfmResults);
+    console.log("Processed results - Discogs:", discogsResults.length, "iTunes:", itunesResults.length);
     console.log("Normalized results:", normalizedResults.length);
 
     return new Response(

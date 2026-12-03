@@ -103,13 +103,13 @@ const AlbumCard = ({ album, skeleton, onSent }: AlbumCardProps) => {
         )}
         <div className="flex items-center space-x-2 mb-4">
           <span
-            className={`px-2 py-1 text-xs rounded-full ${
+            className={`rounded-full px-2 py-1 text-xs ${
               album.source === "discogs"
                 ? "bg-palette-gray text-palette-paper"
                 : "bg-palette-paper text-palette-ink"
             }`}
           >
-            {album.source === "discogs" ? "Discogs" : "Last.fm"}
+            {album.source === "discogs" ? "Discogs" : "iTunes"}
           </span>
         </div>
         <div className="mt-auto flex flex-wrap gap-4">
@@ -155,7 +155,7 @@ const AlbumCard = ({ album, skeleton, onSent }: AlbumCardProps) => {
                 required
                 autoFocus
                 defaultValue={album.title}
-                className="rounded border border-palette-line p-2 font-normal"
+                className="rounded border border-palette-line bg-palette-surface p-2 font-normal text-palette-paper"
               />
             </label>
 
@@ -167,7 +167,7 @@ const AlbumCard = ({ album, skeleton, onSent }: AlbumCardProps) => {
                 type="text"
                 required
                 defaultValue={album.artist}
-                className="rounded border border-palette-line p-2 font-normal"
+                className="rounded border border-palette-line bg-palette-surface p-2 font-normal text-palette-paper"
               />
             </label>
 
@@ -182,7 +182,7 @@ const AlbumCard = ({ album, skeleton, onSent }: AlbumCardProps) => {
                 pattern="[0-9]{4}"
                 title="Enter a four-digit year"
                 defaultValue={album.year || new Date().getFullYear().toString()}
-                className="rounded border border-palette-line p-2 font-normal"
+                className="rounded border border-palette-line bg-palette-surface p-2 font-normal text-palette-paper"
               />
             </label>
 
@@ -193,7 +193,7 @@ const AlbumCard = ({ album, skeleton, onSent }: AlbumCardProps) => {
                 name="genre"
                 type="text"
                 defaultValue={album.genre?.join(", ")}
-                className="rounded border border-palette-line p-2 font-normal"
+                className="rounded border border-palette-line bg-palette-surface p-2 font-normal text-palette-paper"
               />
             </label>
 

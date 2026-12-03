@@ -22,7 +22,7 @@ export const POST: APIRoute = async ({ request }) => {
     const res = await fetch(
       `https://api.discogs.com/database/search?q=${encodeURIComponent(
         albumName
-      )}&type=master&sort=date_added&sort_order=desc&page=${page}&per_page=${perPage}`,
+      )}&type=master&sort=year&sort_order=desc&page=${page}&per_page=${perPage}`,
       {
         headers: {
           Authorization: `Discogs token=${import.meta.env.DISCOGS_TOKEN}`,
