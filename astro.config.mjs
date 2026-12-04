@@ -8,6 +8,13 @@ import tailwind from "@astrojs/tailwind";
 export default defineConfig({
   output: "server",
   integrations: [react(), tailwind()],
+  vite: {
+    server: {
+      hmr: {
+        clientPort: 4321,
+      },
+    },
+  },
   adapter: node({
     mode: "standalone",
   }),
