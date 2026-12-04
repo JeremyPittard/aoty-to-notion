@@ -1,6 +1,11 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import type { SentAlbum, StandardAlbum } from "../../types/album";
-import { sendToNotion } from "../../services/notion";
+import {
+  sendToNotion,
+  type NotionAlbumInput,
+  type NotionDuplicate,
+} from "../../services/notion";
+import DuplicateConfirmation from "../duplicate-confirmation";
 import SuccessModal from "../success-modal";
 
 type AlbumCardProps = {
@@ -10,6 +15,13 @@ type AlbumCardProps = {
 };
 
 const AlbumCard = ({ album, skeleton, onSent }: AlbumCardProps) => {
+  const [isCustomModalOpen, setIsCustomModalOpen] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+  const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
+  const [successAction, setSuccessAction] = useState<"sent" | "updated">("sent");
+  const [duplicate, setDuplicate] = useState<NotionDuplicate | null>(null);
+  const pendingCustomFormRef = useRef<HTMLFormElement | null>(null);
+
   if (skeleton) {
     return (
       <article className="group grid h-64 max-w-2xl animate-pulse overflow-hidden border-b border-palette-line bg-transparent text-palette-muted">
@@ -21,23 +33,46 @@ const AlbumCard = ({ album, skeleton, onSent }: AlbumCardProps) => {
   if (!album) return null;
 
   const genres = album.genre || [];
-  const [isCustomModalOpen, setIsCustomModalOpen] = useState(false);
-  const [isSendingCustom, setIsSendingCustom] = useState(false);
-  const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
 
-  const handleSendToNotion = async () => {
+  const recordSentAlbum = (sentAlbum: NotionAlbumInput) => {
+    onSent?.({
+      title: sentAlbum.title,
+      artist: sentAlbum.artist,
+      year: sentAlbum.year || new Date().getFullYear().toString(),
+      genre: sentAlbum.genre || [],
+      coverImage: sentAlbum.coverImage || album.coverImage,
+      source: album.source,
+      sentAt: new Date().toISOString(),
+    });
+  };
+
+  const finishSend = (sentAlbum: NotionAlbumInput, action: "sent" | "updated") => {
+    recordSentAlbum(sentAlbum);
+    setSuccessAction(action);
+    setDuplicate(null);
+    setIsCustomModalOpen(false);
+    pendingCustomFormRef.current?.reset();
+    pendingCustomFormRef.current = null;
+    setIsSuccessModalOpen(true);
+  };
+
+  const sendAlbum = async (sentAlbum: NotionAlbumInput, form?: HTMLFormElement) => {
+    pendingCustomFormRef.current = form ?? null;
+    setIsSending(true);
+
     try {
-      await sendToNotion(album);
-      onSent?.({
-        ...album,
-        year: album.year || new Date().getFullYear().toString(),
-        genre: album.genre || [],
-        sentAt: new Date().toISOString(),
-      });
-      setIsSuccessModalOpen(true);
+      const result = await sendToNotion(sentAlbum);
+      if (result.outcome === "duplicate") {
+        setDuplicate(result);
+        return;
+      }
+
+      finishSend(result.album, result.outcome === "updated" ? "updated" : "sent");
     } catch (error) {
-      console.error("Error sending to Notion:", error);
+      console.error("Error sending album to Notion:", error);
       alert("Failed to send to Notion. Check console for details.");
+    } finally {
+      setIsSending(false);
     }
   };
 
@@ -45,38 +80,43 @@ const AlbumCard = ({ album, skeleton, onSent }: AlbumCardProps) => {
     event.preventDefault();
     const form = event.currentTarget;
     const formData = new FormData(form);
+    const genre = String(formData.get("genre") || "")
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean);
 
-    setIsSendingCustom(true);
+    await sendAlbum(
+      {
+        title: String(formData.get("albumName")),
+        artist: String(formData.get("bandName")),
+        year: String(formData.get("year")),
+        genre,
+        coverImage: String(formData.get("coverImage") || "").trim() || undefined,
+      },
+      form,
+    );
+  };
+
+  const handleConfirmDuplicate = async () => {
+    if (!duplicate) return;
+
+    setIsSending(true);
     try {
-      const genre = String(formData.get("genre") || "")
-        .split(",")
-        .map((value) => value.trim())
-        .filter(Boolean);
+      const result = await sendToNotion(duplicate.proposed, {
+        pageId: duplicate.existing.id,
+        expected: duplicate.existing,
+      });
+      if (result.outcome === "duplicate") {
+        setDuplicate(result);
+        return;
+      }
 
-      await sendToNotion({
-        title: String(formData.get("albumName")),
-        artist: String(formData.get("bandName")),
-        year: String(formData.get("year")),
-        genre,
-        coverImage: album.coverImage,
-      });
-      onSent?.({
-        title: String(formData.get("albumName")),
-        artist: String(formData.get("bandName")),
-        year: String(formData.get("year")),
-        genre,
-        coverImage: album.coverImage,
-        source: album.source,
-        sentAt: new Date().toISOString(),
-      });
-      setIsCustomModalOpen(false);
-      form.reset();
-      setIsSuccessModalOpen(true);
+      finishSend(result.album, "updated");
     } catch (error) {
-      console.error("Error sending custom album to Notion:", error);
-      alert("Failed to send to Notion. Check console for details.");
+      console.error("Error updating Notion album:", error);
+      alert("Failed to update the Notion listing. Check console for details.");
     } finally {
-      setIsSendingCustom(false);
+      setIsSending(false);
     }
   };
 
@@ -101,7 +141,7 @@ const AlbumCard = ({ album, skeleton, onSent }: AlbumCardProps) => {
         {album.year && (
           <p className="mb-2 text-xs text-palette-muted">{album.year}</p>
         )}
-        <div className="flex items-center space-x-2 mb-4">
+        <div className="mb-4 flex items-center space-x-2">
           <span
             className={`rounded-full px-2 py-1 text-xs ${
               album.source === "discogs"
@@ -118,15 +158,17 @@ const AlbumCard = ({ album, skeleton, onSent }: AlbumCardProps) => {
         </div>
         <div className="mt-auto flex flex-wrap gap-4">
           <button
-            onClick={handleSendToNotion}
-            className="send-custom-link w-fit font-medium text-palette-paper"
+            onClick={() => void sendAlbum(album)}
+            disabled={isSending}
+            className="send-custom-link w-fit font-medium text-palette-paper disabled:cursor-wait disabled:opacity-50"
             type="button"
           >
-            Send It!
+            {isSending ? "Sending..." : "Send It!"}
           </button>
           <button
             onClick={() => setIsCustomModalOpen(true)}
-            className="send-custom-link w-fit font-medium text-palette-muted"
+            disabled={isSending}
+            className="send-custom-link w-fit font-medium text-palette-muted disabled:opacity-50"
             type="button"
           >
             Edit
@@ -201,28 +243,51 @@ const AlbumCard = ({ album, skeleton, onSent }: AlbumCardProps) => {
               />
             </label>
 
+            <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="coverImage">
+              Album cover URL <span className="font-normal text-palette-muted">(optional)</span>
+              <input
+                id="coverImage"
+                name="coverImage"
+                type="url"
+                defaultValue={album.coverImage}
+                placeholder="https://example.com/cover.jpg"
+                className="rounded border border-palette-line p-2 font-normal"
+              />
+            </label>
+
             <div className="mt-2 flex justify-end gap-3">
               <button
                 type="button"
                 onClick={() => setIsCustomModalOpen(false)}
-                disabled={isSendingCustom}
+                disabled={isSending}
                 className="rounded border border-palette-line px-4 py-2 hover:bg-palette-surface disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                disabled={isSendingCustom}
+                disabled={isSending}
                 className="rounded bg-palette-paper px-4 py-2 text-palette-ink hover:bg-palette-highlight disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {isSendingCustom ? "Sending..." : "Send to Notion"}
+                {isSending ? "Sending..." : "Send to Notion"}
               </button>
             </div>
           </form>
         </dialog>
       )}
+
+      <DuplicateConfirmation
+        duplicate={duplicate}
+        isUpdating={isSending}
+        onCancel={() => {
+          setDuplicate(null);
+          pendingCustomFormRef.current = null;
+        }}
+        onConfirm={() => void handleConfirmDuplicate()}
+      />
       <SuccessModal
         isOpen={isSuccessModalOpen}
+        action={successAction}
         onClose={() => setIsSuccessModalOpen(false)}
       />
     </article>

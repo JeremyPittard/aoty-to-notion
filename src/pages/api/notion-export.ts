@@ -1,6 +1,7 @@
 export const prerender = false;
 
 import type { APIRoute } from "astro";
+import { getNotionPropertyText } from "../../services/notion-properties";
 
 type NotionText = {
   plain_text?: string;
@@ -22,14 +23,6 @@ type NotionQueryResult = {
   results?: NotionPage[];
   has_more?: boolean;
   next_cursor?: string | null;
-};
-
-const getPropertyText = (property?: NotionProperty) => {
-  const text = property?.title ?? property?.rich_text ?? [];
-  return text
-    .map((item) => item.plain_text ?? item.text?.content ?? "")
-    .join("")
-    .trim();
 };
 
 const escapeMarkdown = (value: string) =>
@@ -106,13 +99,13 @@ export const GET: APIRoute = async () => {
       const column =
         status?.status?.name ||
         status?.select?.name ||
-        getPropertyText(status) ||
+        getNotionPropertyText(status) ||
         "No status";
-      const artist = escapeMarkdown(getPropertyText(properties.Artist));
+      const artist = escapeMarkdown(getNotionPropertyText(properties.Artist));
       const title = escapeMarkdown(
-        getPropertyText(properties.Title) || getPropertyText(properties.Name),
+        getNotionPropertyText(properties.Title) || getNotionPropertyText(properties.Name),
       );
-      const genre = escapeMarkdown(getPropertyText(properties.Genre));
+      const genre = escapeMarkdown(getNotionPropertyText(properties.Genre));
 
       if (!artist && !title) continue;
 

@@ -7,8 +7,14 @@ import type {
   SentAlbum,
   SearchSource,
 } from "../../types/album";
-import { defaultCoverImage, sendToNotion } from "../../services/notion";
+import {
+  defaultCoverImage,
+  sendToNotion,
+  type NotionAlbumInput,
+  type NotionDuplicate,
+} from "../../services/notion";
 import AlbumCard from "../album-card";
+import DuplicateConfirmation from "../duplicate-confirmation";
 import SuccessModal from "../success-modal";
 
 const sentAlbumsStorageKey = "aoty-sent-albums";
@@ -31,7 +37,10 @@ const FetchForm = () => {
   const [isSendingCustom, setIsSendingCustom] = useState(false);
   const [isSentAlbumsModalOpen, setIsSentAlbumsModalOpen] = useState(false);
   const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
+  const [successAction, setSuccessAction] = useState<"sent" | "updated">("sent");
+  const [duplicate, setDuplicate] = useState<NotionDuplicate | null>(null);
   const [isExportingNotionList, setIsExportingNotionList] = useState(false);
+  const pendingCustomFormRef = useRef<HTMLFormElement | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const isLoadingRef = useRef(false);
   const [sentAlbums, setSentAlbums] = useState<SentAlbum[]>(() => {
@@ -198,43 +207,78 @@ const FetchForm = () => {
     );
   };
 
+  const finishCustomSend = (
+    album: NotionAlbumInput,
+    action: "sent" | "updated",
+  ) => {
+    setSentAlbums((previousAlbums) => [
+      ...previousAlbums,
+      {
+        title: album.title,
+        artist: album.artist,
+        year: album.year || new Date().getFullYear().toString(),
+        genre: album.genre || [],
+        coverImage: album.coverImage || defaultCoverImage,
+        sentAt: new Date().toISOString(),
+      },
+    ]);
+    setSuccessAction(action);
+    setDuplicate(null);
+    setIsCustomModalOpen(false);
+    pendingCustomFormRef.current?.reset();
+    pendingCustomFormRef.current = null;
+    setIsSuccessModalOpen(true);
+  };
+
   const handleSendCustom = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
     const formData = new FormData(form);
-    const title = String(formData.get("customAlbumName"));
-    const artist = String(formData.get("customBandName"));
-    const year = String(formData.get("customYear"));
-    const genre = String(formData.get("customGenre") || "")
-      .split(",")
-      .map((value) => value.trim())
-      .filter(Boolean);
+    const album: NotionAlbumInput = {
+      title: String(formData.get("customAlbumName")),
+      artist: String(formData.get("customBandName")),
+      year: String(formData.get("customYear")),
+      genre: String(formData.get("customGenre") || "")
+        .split(",")
+        .map((value) => value.trim())
+        .filter(Boolean),
+      coverImage: String(formData.get("customCoverImage") || "").trim() || undefined,
+    };
 
+    pendingCustomFormRef.current = form;
     setIsSendingCustom(true);
     try {
-      await sendToNotion({
-        title,
-        artist,
-        year,
-        genre,
-      });
-      setSentAlbums((previousAlbums) => [
-        ...previousAlbums,
-        {
-          title,
-          artist,
-          year,
-          genre,
-          coverImage: defaultCoverImage,
-          sentAt: new Date().toISOString(),
-        },
-      ]);
-      setIsCustomModalOpen(false);
-      form.reset();
-      setIsSuccessModalOpen(true);
+      const result = await sendToNotion(album);
+      if (result.outcome === "duplicate") {
+        setDuplicate(result);
+        return;
+      }
+      finishCustomSend(result.album, "sent");
     } catch (err) {
       console.error("Error sending custom album to Notion:", err);
       alert("Failed to send to Notion. Check console for details.");
+    } finally {
+      setIsSendingCustom(false);
+    }
+  };
+
+  const handleConfirmDuplicate = async () => {
+    if (!duplicate) return;
+
+    setIsSendingCustom(true);
+    try {
+      const result = await sendToNotion(duplicate.proposed, {
+        pageId: duplicate.existing.id,
+        expected: duplicate.existing,
+      });
+      if (result.outcome === "duplicate") {
+        setDuplicate(result);
+        return;
+      }
+      finishCustomSend(result.album, "updated");
+    } catch (err) {
+      console.error("Error updating Notion album:", err);
+      alert("Failed to update the Notion listing. Check console for details.");
     } finally {
       setIsSendingCustom(false);
     }
@@ -358,6 +402,20 @@ const FetchForm = () => {
                 type="text"
                 className="rounded border border-palette-line bg-palette-surface p-2 font-normal text-palette-paper"
               />
+            </label>
+
+            <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="customCoverImage">
+              Album cover URL <span className="font-normal text-palette-muted">(optional)</span>
+              <input
+                id="customCoverImage"
+                name="customCoverImage"
+                type="url"
+                placeholder="https://example.com/cover.jpg"
+                className="rounded border border-palette-line p-2 font-normal"
+              />
+              <span className="text-xs font-normal text-palette-muted">
+                Leave blank to use placeholder cover.
+              </span>
             </label>
 
             <div className="mt-2 flex justify-end gap-3">
@@ -557,8 +615,18 @@ const FetchForm = () => {
         `}</style>
       </>
 
+      <DuplicateConfirmation
+        duplicate={duplicate}
+        isUpdating={isSendingCustom}
+        onCancel={() => {
+          setDuplicate(null);
+          pendingCustomFormRef.current = null;
+        }}
+        onConfirm={() => void handleConfirmDuplicate()}
+      />
       <SuccessModal
         isOpen={isSuccessModalOpen}
+        action={successAction}
         onClose={() => setIsSuccessModalOpen(false)}
       />
     </>

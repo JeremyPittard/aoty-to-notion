@@ -9,96 +9,45 @@ export type NotionAlbumInput = Pick<StandardAlbum, "title" | "artist"> & {
   coverImage?: string;
 };
 
-export const sendToNotion = async (album: NotionAlbumInput) => {
-  // Combine genre array into comma-separated string
-  const genres = album.genre?.join(", ") || "Unknown";
-  const coverImage = album.coverImage || defaultCoverImage;
+export type NotionListing = {
+  id: string;
+  name: string;
+  artist: string;
+  title: string;
+  year: string;
+  genre: string;
+  coverImage: string;
+};
 
-  const data = {
-    cover: {
-      type: "external",
-      external: {
-        url: coverImage,
-      },
+export type NotionDuplicate = {
+  outcome: "duplicate";
+  existing: NotionListing;
+  proposed: NotionAlbumInput;
+};
+
+export type NotionSendResult =
+  | NotionDuplicate
+  | { outcome: "created" | "updated"; album: NotionAlbumInput };
+
+export const sendToNotion = async (
+  album: NotionAlbumInput,
+  update?: { pageId: string; expected: NotionListing },
+): Promise<NotionSendResult> => {
+  const response = await fetch("/api/notion", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
     },
-    properties: {
-      Name: {
-        // or whatever your title property is called — check your DB schema
-        title: [
-          {
-            text: {
-              content: `${album.artist} - ${album.title}`, // your desired page title
-            },
-          },
-        ],
-      },
-      Status: {
-        status: {
-          name: "Queue",
-        },
-      },
-      Artist: {
-        rich_text: [
-          {
-            text: {
-              content: album.artist,
-            },
-          },
-        ],
-      },
-      Title: {
-        rich_text: [
-          {
-            text: {
-              content: album.title,
-            },
-          },
-        ],
-      },
-      Genre: {
-        rich_text: [
-          {
-            text: {
-              content: genres,
-            },
-          },
-        ],
-      },
-      tags: {
-        rich_text: [
-          {
-            text: {
-              content: album.year || new Date().getFullYear().toString(),
-            },
-          },
-        ],
-      },
-    },
-  };
+    body: JSON.stringify({ album, update }),
+  });
 
-  try {
-    // Use Astro server endpoint to bypass CORS
-    const response = await fetch("/api/notion", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(data),
-    });
+  const result = await response.json().catch(() => null);
 
-    if (!response.ok) {
-      const errorData = await response.json();
-      console.error("Notion API error:", errorData);
-      throw new Error(
-        `Failed to send to Notion: ${response.status} ${response.statusText}`,
-      );
-    }
-
-    const result = await response.json();
-    console.log("Successfully sent to Notion:", result);
-    return result;
-  } catch (error) {
-    console.error("Error sending to Notion:", error);
-    throw error;
+  if (!response.ok) {
+    throw new Error(
+      result?.error || `Failed to send to Notion: ${response.status} ${response.statusText}`,
+    );
   }
+
+  return result as NotionSendResult;
 };
