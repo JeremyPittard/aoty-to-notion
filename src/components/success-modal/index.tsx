@@ -2,10 +2,11 @@ import { CheckCircle2 } from "lucide-react";
 
 type SuccessModalProps = {
   isOpen: boolean;
+  action?: "sent" | "updated";
   onClose: () => void;
 };
 
-const SuccessModal = ({ isOpen, onClose }: SuccessModalProps) => {
+const SuccessModal = ({ isOpen, action = "sent", onClose }: SuccessModalProps) => {
   if (!isOpen) return null;
 
   return (
@@ -24,11 +25,13 @@ const SuccessModal = ({ isOpen, onClose }: SuccessModalProps) => {
             aria-hidden="true"
           />
           <h2 id="success-modal-title" className="font-serif text-xl font-bold">
-            Sent to Notion
+            {action === "updated" ? "Listing updated" : "Sent to Notion"}
           </h2>
         </div>
         <p className="mt-4 text-sm text-palette-muted">
-          The album was added successfully to your Notion board.
+          {action === "updated"
+            ? "The existing album listing was updated successfully."
+            : "The album was added successfully to your Notion board."}
         </p>
         <button
           type="button"
