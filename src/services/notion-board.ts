@@ -19,6 +19,7 @@ type NotionProperty = {
 
 export type NotionPage = {
   id: string;
+  created_time?: string;
   parent?: { database_id?: string };
   properties?: Record<string, NotionProperty>;
   cover?: {
@@ -45,6 +46,7 @@ export const getListing = (page: NotionPage): NotionListing => {
     genre: getNotionPropertyText(properties.Genre),
     coverImage: page.cover?.external?.url ?? page.cover?.file?.url ?? "",
     status: properties.Status?.status?.name ?? "",
+    createdTime: page.created_time ?? "",
   };
 };
 

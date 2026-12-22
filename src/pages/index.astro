@@ -1,16 +1,18 @@
 ---
 import FetchForm from "../components/fetcher";
+import QueuePicker from "../components/queue-picker";
 import Layout from "../layouts/Layout.astro";
 ---
 
 <Layout title="Album Fetchererer">
-  <main class="mx-auto min-h-screen max-w-2xl px-4 pb-16">
+  <main class="mx-auto min-h-screen max-w-2xl px-4 pb-32">
     <header class="mb-10 mt-16 border-b border-palette-line pb-6 text-center">
       <h1 class="font-serif text-4xl font-medium text-palette-paper">Album Fetchererer</h1>
       <a href="/discover" class="mt-4 inline-block text-sm text-palette-muted hover:text-palette-paper">
         Discover new albums →
       </a>
     </header>
+    <QueuePicker client:only="react" />
     <FetchForm client:only="react" />
   </main>
 </Layout>

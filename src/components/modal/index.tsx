@@ -8,6 +8,10 @@ type ModalProps = {
   panelClassName?: string;
   /** Tailwind z-index class for the backdrop. */
   zIndex?: string;
+  /** Animation class for the panel's entrance. */
+  panelAnimation?: string;
+  /** Called when the backdrop (outside the panel) is clicked. */
+  onClose?: () => void;
   children: ReactNode;
 };
 
@@ -20,6 +24,8 @@ const Modal = ({
   labelledBy,
   panelClassName = "max-w-md",
   zIndex = "z-[70]",
+  panelAnimation = "anim-dialog",
+  onClose,
   children,
 }: ModalProps) => {
   if (typeof document === "undefined") return null;
@@ -27,12 +33,16 @@ const Modal = ({
   return createPortal(
     <div
       className={`anim-fade fixed inset-0 ${zIndex} flex items-center justify-center bg-black/60 p-4`}
+      onClick={(event) => {
+        // Only the backdrop itself, not clicks inside the panel.
+        if (event.target === event.currentTarget) onClose?.();
+      }}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy}
-        className={`anim-dialog app-modal-panel max-h-[90vh] w-full overflow-y-auto rounded-lg border border-palette-line shadow-2xl ${panelClassName}`}
+        className={`${panelAnimation} app-modal-panel max-h-[90vh] w-full overflow-y-auto rounded-lg border border-palette-line shadow-2xl ${panelClassName}`}
       >
         {children}
       </div>

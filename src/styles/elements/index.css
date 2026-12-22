@@ -116,6 +116,49 @@
   opacity: 0.5;
 }
 
+/* ---------- Drumroll (queue picker wait) ---------- */
+
+/* Trembles the page content while a pick is loading: a fast, small rumble. */
+@keyframes drumroll-shake {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  10% {
+    transform: translate(-1px, 1px);
+  }
+  20% {
+    transform: translate(1px, -1px);
+  }
+  30% {
+    transform: translate(-1px, 0);
+  }
+  40% {
+    transform: translate(2px, -1px);
+  }
+  50% {
+    transform: translate(-2px, 1px);
+  }
+  60% {
+    transform: translate(2px, 1px);
+  }
+  70% {
+    transform: translate(-3px, 2px);
+  }
+  80% {
+    transform: translate(3px, -2px);
+  }
+  90% {
+    transform: translate(-3px, 1px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .drumroll {
+    animation: drumroll-shake 0.15s linear infinite;
+  }
+}
+
 /* ---------- Form fields ---------- */
 
 .field-label {
@@ -348,6 +391,22 @@
     }
   }
 
+  /* Quick scale-up with a small overshoot: a pop rather than a slow fade. */
+  @keyframes pick-in {
+    0% {
+      opacity: 0;
+      transform: scale(0.82);
+    }
+    55% {
+      opacity: 1;
+      transform: scale(1.03);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
   @keyframes dot-pulse {
     0%,
     80%,
@@ -375,6 +434,10 @@
 
   .anim-pop {
     animation: pop-in 450ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .anim-pick {
+    animation: pick-in 220ms cubic-bezier(0.34, 1.4, 0.64, 1) backwards;
   }
 
   .busy-dots span {

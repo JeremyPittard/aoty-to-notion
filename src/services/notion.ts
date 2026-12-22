@@ -19,6 +19,8 @@ export type NotionListing = {
   coverImage: string;
   /** Board column, i.e. the Notion Status property (e.g. "Queue"). */
   status: string;
+  /** ISO timestamp of when the Notion page was created. */
+  createdTime: string;
 };
 
 export type NotionDuplicate = {
@@ -54,4 +56,20 @@ export const sendToNotion = async (
   }
 
   return result as NotionSendResult;
+};
+
+/** Moves an album on the board to "In Progress...". */
+export const moveToInProgress = async (pageId: string): Promise<void> => {
+  const response = await fetch("/api/notion-status", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ pageId }),
+  });
+
+  if (!response.ok) {
+    const result = await response.json().catch(() => null);
+    throw new Error(result?.error || `Failed to move the album (${response.status})`);
+  }
 };
