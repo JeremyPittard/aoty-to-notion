@@ -1,37 +1,396 @@
-/* Tailwind handles element defaults; app-specific link interaction lives here. */
+/*
+ * Shared UI primitives. Colours come from the --palette-* variables defined
+ * in layouts/Layout.astro, so everything follows the same palette.
+ */
 
-:root {
-  --color-text: var(--palette-paper);
-  --color-background: var(--palette-ink);
+/* ---------- Buttons ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 0.375rem;
+  padding: 0.5rem 1rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    opacity 150ms ease;
 }
 
-.send-custom-link {
-  position: relative;
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--palette-paper);
+  outline-offset: 2px;
+}
+
+.btn-primary {
+  background: var(--palette-paper);
+  color: var(--palette-ink);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--palette-highlight);
+}
+
+.btn-secondary {
+  border-color: var(--palette-line);
+  background: transparent;
+  color: var(--palette-paper);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: var(--palette-raised);
+}
+
+.btn-icon {
+  padding: 0.75rem;
+  border-color: var(--palette-line);
+  background: var(--palette-surface);
+  color: var(--palette-paper);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 35%);
+}
+
+.btn-icon:hover:not(:disabled) {
+  background: var(--palette-raised);
+}
+
+.btn-ghost {
+  padding: 0;
+  background: transparent;
+  color: var(--palette-muted);
+  font-weight: 500;
+}
+
+.btn-ghost:hover:not(:disabled) {
+  color: var(--palette-paper);
   text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Underlined text link that fills on hover. */
+.btn-link {
+  position: relative;
   z-index: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--palette-paper);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
   transition: color 100ms linear 150ms;
 }
 
-.send-custom-link::after {
-  content: " ";
+.btn-link::after {
+  content: "";
   position: absolute;
   top: 0;
   left: -4px;
+  z-index: -1;
   height: 100%;
   width: calc(100% + 8px);
-  background-color: var(--color-text);
+  background-color: var(--palette-paper);
   transform-origin: bottom;
   scale: 1 0;
   transition: scale 100ms ease;
-  z-index: -1;
-  padding-inline: 4px;
 }
 
-.send-custom-link:hover {
-  color: var(--color-background);
+.btn-link:hover:not(:disabled) {
+  color: var(--palette-ink);
   text-decoration: none;
 }
 
-.send-custom-link:hover::after {
+.btn-link:hover:not(:disabled)::after {
   scale: 1 1;
+}
+
+.btn-link:disabled {
+  opacity: 0.5;
+}
+
+/* ---------- Form fields ---------- */
+
+.field-label {
+  display: block;
+  color: var(--palette-paper);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.field-hint {
+  margin-left: 0.375rem;
+  color: var(--palette-muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.field-description {
+  color: var(--palette-muted);
+  font-size: 0.75rem;
+}
+
+/* Round "x" inside a text input, vertically centred on the right. */
+.clear-button {
+  position: absolute;
+  top: 50%;
+  right: 0.5rem;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  color: var(--palette-muted);
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.clear-button:hover {
+  background: var(--palette-line);
+  color: var(--palette-paper);
+}
+
+.clear-button:focus-visible {
+  outline: 2px solid var(--palette-paper);
+  outline-offset: 2px;
+}
+
+.input {
+  width: 100%;
+  border: 1px solid var(--palette-line);
+  border-radius: 0.375rem;
+  background: var(--palette-surface);
+  padding: 0.5rem 0.75rem;
+  color: var(--palette-paper);
+  font-weight: 400;
+}
+
+.input::placeholder {
+  color: var(--palette-muted);
+}
+
+.input:focus {
+  border-color: var(--palette-paper);
+  outline: 2px solid var(--palette-paper);
+  outline-offset: 1px;
+}
+
+/* Source toggles: a pill that inverts when its checkbox is ticked. */
+.source-chip {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--palette-line);
+  border-radius: 999px;
+  padding: 0.375rem 0.875rem;
+  color: var(--palette-muted);
+  font-size: 0.875rem;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.source-chip:has(input:checked) {
+  border-color: var(--palette-paper);
+  background: var(--palette-paper);
+  color: var(--palette-ink);
+}
+
+.source-chip:has(input:focus-visible) {
+  outline: 2px solid var(--palette-paper);
+  outline-offset: 2px;
+}
+
+/* ---------- Status text ---------- */
+
+.status {
+  padding: 1rem 0;
+  color: var(--palette-muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.status-error {
+  color: #fda4af;
+}
+
+/* ---------- Badges ---------- */
+
+.badge {
+  border-radius: 999px;
+  padding: 0.125rem 0.625rem;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+}
+
+.badge-default {
+  background: var(--palette-gray);
+  color: var(--palette-paper);
+}
+
+.badge-accent {
+  background: var(--palette-paper);
+  color: var(--palette-ink);
+}
+
+/* ---------- Sent-albums drawer ---------- */
+
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  width: 100%;
+  height: 100%;
+  background: rgb(0 0 0 / 30%);
+  cursor: default;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease;
+}
+
+.drawer-backdrop.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.drawer {
+  position: fixed;
+  inset-block: 0;
+  right: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  max-width: 100vw;
+  background: var(--palette-raised);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 55%);
+  color: var(--palette-paper);
+  transform: translateX(100%);
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  visibility: hidden;
+}
+
+.drawer.is-open {
+  transform: translateX(0);
+  visibility: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer-backdrop,
+  .drawer {
+    transition: none;
+  }
+}
+
+/* ---------- Motion ----------
+ * Entrance animations and the busy indicator. Only applied when the user
+ * has not asked for reduced motion.
+ */
+
+/* Three dots shown inside a button while work is in progress. */
+.busy-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  margin-left: 0.25rem;
+}
+
+.busy-dots span {
+  width: 0.3rem;
+  height: 0.3rem;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes dialog-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px) scale(0.97);
+    }
+  }
+
+  @keyframes card-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+
+  @keyframes pop-in {
+    0% {
+      opacity: 0;
+      transform: scale(0.5);
+    }
+    60% {
+      opacity: 1;
+      transform: scale(1.08);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+
+  @keyframes dot-pulse {
+    0%,
+    80%,
+    100% {
+      opacity: 0.25;
+      transform: translateY(0);
+    }
+    40% {
+      opacity: 1;
+      transform: translateY(-3px);
+    }
+  }
+
+  .anim-fade {
+    animation: fade-in 200ms ease-out backwards;
+  }
+
+  .anim-dialog {
+    animation: dialog-in 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .anim-card {
+    animation: card-in 420ms ease-out backwards;
+  }
+
+  .anim-pop {
+    animation: pop-in 450ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .busy-dots span {
+    animation: dot-pulse 1.2s ease-in-out infinite;
+  }
+
+  .busy-dots span:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+
+  .busy-dots span:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+
+  /* Gentle press feedback on buttons. */
+  .btn:not(:disabled):active {
+    transform: scale(0.97);
+  }
 }

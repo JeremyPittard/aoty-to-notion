@@ -7,6 +7,7 @@ import {
   type NotionListing,
 } from "../../services/notion";
 import { getNotionPropertyText } from "../../services/notion-properties";
+import { albumDistance } from "../../services/notion-matching";
 
 type NotionText = {
   plain_text?: string;
@@ -16,6 +17,7 @@ type NotionText = {
 type NotionProperty = {
   title?: NotionText[];
   rich_text?: NotionText[];
+  status?: { name?: string } | null;
 };
 
 type NotionPage = {
@@ -51,11 +53,9 @@ const getListing = (page: NotionPage): NotionListing => {
     year: getNotionPropertyText(properties.tags),
     genre: getNotionPropertyText(properties.Genre),
     coverImage: page.cover?.external?.url ?? page.cover?.file?.url ?? "",
+    status: properties.Status?.status?.name ?? "",
   };
 };
-
-const normalize = (value: string) =>
-  value.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
 
 const normalizePageId = (value: string) => value.replaceAll("-", "").toLowerCase();
 
@@ -155,9 +155,15 @@ const notionRequest = async (path: string, method: string, body?: unknown) => {
   return result;
 };
 
+/**
+ * Scans the whole board for the closest fuzzy match. A full scan (rather than
+ * a server-side "contains" filter) is needed so that spelling differences in
+ * the artist name are still found.
+ */
 const findDuplicate = async (album: Required<NotionAlbumInput>) => {
   let cursor: string | undefined;
   let hasMore = true;
+  let best: { listing: NotionListing; distance: number } | null = null;
 
   while (hasMore) {
     const result = (await notionRequest(
@@ -165,23 +171,20 @@ const findDuplicate = async (album: Required<NotionAlbumInput>) => {
       "POST",
       {
         page_size: 100,
-        filter: {
-          property: "Artist",
-          rich_text: { contains: album.artist },
-        },
         ...(cursor ? { start_cursor: cursor } : {}),
       },
     )) as NotionQueryResult;
 
-    const match = (result.results ?? []).find((page) => {
+    for (const page of result.results ?? []) {
       const listing = getListing(page);
-      return (
-        normalize(listing.artist) === normalize(album.artist) &&
-        normalize(listing.title) === normalize(album.title)
+      const distance = albumDistance(
+        { artist: listing.artist, title: listing.title },
+        album,
       );
-    });
-
-    if (match) return getListing(match);
+      if (distance !== null && (!best || distance < best.distance)) {
+        best = { listing, distance };
+      }
+    }
 
     hasMore = result.has_more === true;
     cursor = result.next_cursor ?? undefined;
@@ -190,7 +193,7 @@ const findDuplicate = async (album: Required<NotionAlbumInput>) => {
     }
   }
 
-  return null;
+  return best?.listing ?? null;
 };
 
 const listingsMatch = (left: NotionListing, right: NotionListing) =>
@@ -200,13 +203,15 @@ const listingsMatch = (left: NotionListing, right: NotionListing) =>
   left.title === right.title &&
   left.year === right.year &&
   left.genre === right.genre &&
-  left.coverImage === right.coverImage;
+  left.coverImage === right.coverImage &&
+  left.status === right.status;
 
 export const POST: APIRoute = async ({ request }) => {
   try {
     const body = (await request.json()) as {
       album?: unknown;
       update?: { pageId?: unknown; expected?: unknown };
+      force?: unknown;
     };
     const album = getAlbumInput(body.album);
 
@@ -272,7 +277,8 @@ export const POST: APIRoute = async ({ request }) => {
       return jsonResponse({ outcome: "updated", album: updatedAlbum });
     }
 
-    const existing = await findDuplicate(effectiveAlbum);
+    // force = the user chose "create new anyway" after seeing a near match.
+    const existing = body.force === true ? null : await findDuplicate(effectiveAlbum);
     if (existing) {
       return jsonResponse({
         outcome: "duplicate",

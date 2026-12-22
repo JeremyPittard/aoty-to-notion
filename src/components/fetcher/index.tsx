@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Download, Menu } from "lucide-react";
-import type {
-  StandardAlbum,
-  PaginationInfo,
-  SearchOptions,
-  SentAlbum,
-  SearchSource,
+import {
+  searchSources,
+  sourceLabels,
+  type StandardAlbum,
+  type PaginationInfo,
+  type SearchOptions,
+  type SentAlbum,
+  type SearchSource,
 } from "../../types/album";
 import {
   defaultCoverImage,
@@ -15,6 +17,9 @@ import {
 } from "../../services/notion";
 import AlbumCard from "../album-card";
 import DuplicateConfirmation from "../duplicate-confirmation";
+import BusyDots from "../busy-dots";
+import Modal from "../modal";
+import TextField from "../text-field";
 import SuccessModal from "../success-modal";
 
 const sentAlbumsStorageKey = "aoty-sent-albums";
@@ -284,69 +289,81 @@ const FetchForm = () => {
     }
   };
 
+  const handleCreateNewDuplicate = async () => {
+    if (!duplicate) return;
+
+    setIsSendingCustom(true);
+    try {
+      const result = await sendToNotion(duplicate.proposed, undefined, { force: true });
+      if (result.outcome === "duplicate") return;
+      finishCustomSend(result.album, "sent");
+    } catch (err) {
+      console.error("Error creating Notion album:", err);
+      alert("Failed to send to Notion. Check console for details.");
+    } finally {
+      setIsSendingCustom(false);
+    }
+  };
+
   return (
     <>
-      <section className="max-w-lg mx-auto">
-        <form onSubmit={handleSubmit}>
-          <div className="p-4">
-            <div className="flex flex-col space-y-4">
-              <label htmlFor="name">Enter an album title:</label>
-              <input
-                type="text"
-                name="name"
-                id="name"
-                onChange={(e) => setAlbumTitle(e.target.value)}
-                className="rounded border bg-palette-surface p-2 text-palette-paper"
-              />
+      <section>
+        <form onSubmit={handleSubmit} role="search" className="flex flex-col gap-6">
+          <TextField
+            id="name"
+            name="name"
+            type="text"
+            label="Enter an album title"
+            clearLabel="Clear album title"
+            onChange={(e) => setAlbumTitle(e.target.value)}
+            onClear={() => setAlbumTitle("")}
+          />
 
-              <div className="space-y-2">
-                <span>Search sources:</span>
-                <div className="flex space-x-4">
-                  {(["discogs", "itunes", "deezer"] as const).map((source) => (
-                    <label className="flex items-center" key={source}>
-                      <input
-                        type="checkbox"
-                        checked={sources.includes(source)}
-                        onChange={() => handleSourceToggle(source)}
-                        className="mr-2 accent-palette-paper"
-                      />
-                      {source === "itunes"
-                        ? "iTunes"
-                        : source === "deezer"
-                          ? "Deezer"
-                          : "Discogs"}
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex flex-wrap gap-3">
-                <button
-                  type="submit"
-                  disabled={sources.length === 0 || isLoading}
-                  className="rounded border border-palette-line p-2 text-palette-paper hover:bg-palette-raised disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  Search
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsCustomModalOpen(true)}
-                  className="send-custom-link text-palette-paper focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-palette-paper"
-                >
-                  Send Custom
-                </button>
-              </div>
+          <fieldset className="flex flex-col gap-2">
+            <legend className="field-label mb-2">Search sources</legend>
+            <div className="flex flex-wrap gap-2">
+              {searchSources.map((source) => (
+                <label className="source-chip" key={source}>
+                  <input
+                    type="checkbox"
+                    checked={sources.includes(source)}
+                    onChange={() => handleSourceToggle(source)}
+                    className="sr-only"
+                  />
+                  {sourceLabels[source]}
+                </label>
+              ))}
             </div>
+          </fieldset>
+
+          <div className="flex flex-wrap items-center gap-6">
+            <button
+              type="submit"
+              disabled={sources.length === 0 || isLoading}
+              className="btn btn-primary"
+            >
+              {isLoading ? (
+                <>
+                  Searching
+                  <BusyDots />
+                </>
+              ) : (
+                "Search"
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsCustomModalOpen(true)}
+              className="btn btn-link"
+            >
+              Send Custom
+            </button>
           </div>
         </form>
       </section>
 
       {isCustomModalOpen && (
-        <dialog
-          open
-          aria-labelledby="global-custom-album-title"
-          className="app-modal fixed inset-0 z-10 m-auto w-[calc(100%-2rem)] max-w-md rounded border border-palette-line p-0 shadow-xl"
-        >
+        <Modal labelledBy="global-custom-album-title">
           <form onSubmit={handleSendCustom} className="flex flex-col gap-4 p-6">
             <div>
               <h2 id="global-custom-album-title" className="font-serif text-xl font-bold">
@@ -357,86 +374,74 @@ const FetchForm = () => {
               </p>
             </div>
 
-            <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="customAlbumName">
-              Album Name
-              <input
-                id="customAlbumName"
-                name="customAlbumName"
-                type="text"
-                required
-                autoFocus
-                className="rounded border border-palette-line bg-palette-surface p-2 font-normal text-palette-paper"
-              />
-            </label>
+            <TextField
+              id="customAlbumName"
+              name="customAlbumName"
+              type="text"
+              label="Album Name"
+              required
+              autoFocus
+            />
 
-            <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="customBandName">
-              Band Name
-              <input
-                id="customBandName"
-                name="customBandName"
-                type="text"
-                required
-                className="rounded border border-palette-line bg-palette-surface p-2 font-normal text-palette-paper"
-              />
-            </label>
+            <TextField
+              id="customBandName"
+              name="customBandName"
+              type="text"
+              label="Band Name"
+              required
+            />
 
-            <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="customYear">
-              Year
-              <input
-                id="customYear"
-                name="customYear"
-                type="text"
-                inputMode="numeric"
-                required
-                pattern="[0-9]{4}"
-                title="Enter a four-digit year"
-                className="rounded border border-palette-line bg-palette-surface p-2 font-normal text-palette-paper"
-              />
-            </label>
+            <TextField
+              id="customYear"
+              name="customYear"
+              type="text"
+              label="Year"
+              inputMode="numeric"
+              required
+              pattern="[0-9]{4}"
+              title="Enter a four-digit year"
+            />
 
-            <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="customGenre">
-              Genre <span className="font-normal text-palette-muted">(optional)</span>
-              <input
-                id="customGenre"
-                name="customGenre"
-                type="text"
-                className="rounded border border-palette-line bg-palette-surface p-2 font-normal text-palette-paper"
-              />
-            </label>
+            <TextField
+              id="customGenre"
+              name="customGenre"
+              type="text"
+              label="Genre"
+              hint="optional"
+            />
 
-            <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="customCoverImage">
-              Album cover URL <span className="font-normal text-palette-muted">(optional)</span>
-              <input
-                id="customCoverImage"
-                name="customCoverImage"
-                type="url"
-                placeholder="https://example.com/cover.jpg"
-                className="rounded border border-palette-line p-2 font-normal"
-              />
-              <span className="text-xs font-normal text-palette-muted">
-                Leave blank to use placeholder cover.
-              </span>
-            </label>
+            <TextField
+              id="customCoverImage"
+              name="customCoverImage"
+              type="url"
+              label="Album cover URL"
+              hint="optional"
+              placeholder="https://example.com/cover.jpg"
+              description="Leave blank to use placeholder cover."
+            />
 
             <div className="mt-2 flex justify-end gap-3">
               <button
                 type="button"
                 onClick={() => setIsCustomModalOpen(false)}
                 disabled={isSendingCustom}
-                className="rounded border border-palette-line px-4 py-2 hover:bg-palette-surface disabled:cursor-not-allowed disabled:opacity-50"
+                className="btn btn-secondary"
               >
                 Cancel
               </button>
-              <button
-                type="submit"
-                disabled={isSendingCustom}
-                className="rounded bg-palette-paper px-4 py-2 text-palette-ink hover:bg-palette-highlight disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {isSendingCustom ? "Sending..." : "Send to Notion"}
+              <button type="submit" disabled={isSendingCustom} className="btn btn-primary">
+                {isSendingCustom ? (
+                  <>
+                    Sending
+                    <BusyDots />
+                  </>
+                ) : (
+                  "Send to Notion"
+                )}
               </button>
             </div>
           </form>
-        </dialog>
+        </Modal>
       )}
 
       <div className="fixed right-4 top-4 z-10 flex gap-2" role="toolbar" aria-label="Album list actions">
@@ -447,7 +452,7 @@ const FetchForm = () => {
           aria-busy={isExportingNotionList}
           aria-label={isExportingNotionList ? "Exporting album list" : "Download album list as Markdown"}
           title={isExportingNotionList ? "Exporting album list" : "Download album list as Markdown"}
-          className="rounded border border-palette-line bg-palette-surface p-3 text-palette-paper shadow transition hover:bg-palette-raised disabled:cursor-wait disabled:opacity-60"
+          className="btn btn-icon disabled:cursor-wait"
         >
           <Download size={22} aria-hidden="true" />
         </button>
@@ -458,15 +463,15 @@ const FetchForm = () => {
             onClick={() => setIsSentAlbumsModalOpen(true)}
             aria-label={`Review sent albums (${sentAlbums.length})`}
             title={`Review sent albums (${sentAlbums.length})`}
-            className="rounded border border-palette-line bg-palette-surface p-3 text-palette-paper shadow transition hover:bg-palette-raised"
+            className="btn btn-icon anim-pop"
           >
             <Menu size={22} aria-hidden="true" />
           </button>
         )}
       </div>
 
-      <section className="max-w-2xl mx-auto">
-        <div className="flex flex-col gap-4">
+      <section className="mt-10">
+        <div className="flex flex-col">
           {isLoading && !albums ? <AlbumCard skeleton={true} /> : null}
           {albums?.map((album: StandardAlbum) => (
             <AlbumCard
@@ -479,19 +484,17 @@ const FetchForm = () => {
           ))}
 
           {albums && albums.length === 0 && !isLoading && (
-            <div className="py-8 text-center text-palette-muted">
-              No albums found. Try adjusting your search query.
-            </div>
+            <p className="status">No albums found. Try adjusting your search query.</p>
           )}
 
           {error && (
-            <div role="alert" className="py-4 text-center text-rose-300">
+            <div role="alert" className="status status-error anim-fade">
               <p>{error}</p>
               {albums && pagination && currentPage < pagination.totalPages && (
                 <button
                   type="button"
                   onClick={() => void loadNextPage()}
-                  className="mt-2 underline underline-offset-2"
+                  className="btn btn-link mt-2"
                 >
                   Retry loading albums
                 </button>
@@ -500,9 +503,9 @@ const FetchForm = () => {
           )}
 
           {isLoading && albums && (
-            <div className="py-4 text-center text-sm text-palette-muted" role="status">
+            <p className="status" role="status">
               Loading more albums...
-            </div>
+            </p>
           )}
 
           {albums && pagination && currentPage < pagination.totalPages && (
@@ -516,103 +519,66 @@ const FetchForm = () => {
           type="button"
           aria-label="Close sent albums"
           onClick={() => setIsSentAlbumsModalOpen(false)}
-          className={`sent-albums-backdrop fixed inset-0 z-20 h-full w-full cursor-default bg-black/30 ${
-            isSentAlbumsModalOpen ? "is-open" : ""
-          }`}
+          className={`drawer-backdrop ${isSentAlbumsModalOpen ? "is-open" : ""}`}
         />
         <aside
           role="dialog"
           aria-modal="true"
           aria-labelledby="sent-albums-title"
-          className={`sent-albums-sidebar fixed inset-y-0 right-0 z-30 flex w-fit max-w-[100vw] flex-col bg-palette-raised text-palette-paper shadow-xl ${
-            isSentAlbumsModalOpen ? "is-open" : ""
-          }`}
+          className={`drawer w-fit ${isSentAlbumsModalOpen ? "is-open" : ""}`}
         >
-            <div className="flex items-center justify-between gap-4 p-6">
-              <h2 id="sent-albums-title" className="font-serif text-xl font-bold">
-                Sent albums ({sentAlbums.length})
-              </h2>
-              <button
-                type="button"
-                onClick={() => setIsSentAlbumsModalOpen(false)}
-                className="text-sm text-palette-muted underline-offset-2 hover:text-palette-paper hover:underline"
-              >
-                Close
-              </button>
-            </div>
+          <div className="flex items-center justify-between gap-4 p-6">
+            <h2 id="sent-albums-title" className="font-serif text-xl font-bold">
+              Sent albums ({sentAlbums.length})
+            </h2>
+            <button
+              type="button"
+              onClick={() => setIsSentAlbumsModalOpen(false)}
+              className="btn btn-ghost"
+            >
+              Close
+            </button>
+          </div>
 
-            <div className="max-w-[100vw] flex-1 overflow-x-auto bg-palette-surface p-6">
-              <div className="grid w-max auto-cols-[minmax(18rem,22rem)] grid-flow-col grid-rows-6 gap-4">
-                {sentAlbums.map((sentAlbum, index) => (
-                  <article
-                    key={`${sentAlbum.sentAt}-${index}`}
-                    className="flex min-h-24 gap-4 pb-4"
-                  >
-                    <img
-                      src={sentAlbum.coverImage || defaultCoverImage}
-                      alt={`${sentAlbum.artist} - ${sentAlbum.title}`}
-                      className="h-20 w-20 shrink-0 rounded object-cover"
-                      loading="lazy"
-                    />
-                    <div className="min-w-0">
-                      <h3 className="font-serif font-semibold text-palette-paper">
-                        {sentAlbum.title}
-                      </h3>
-                      <p className="text-sm text-palette-muted">
-                        {sentAlbum.artist} ({sentAlbum.year})
-                      </p>
-                      <p className="mt-1 text-sm text-palette-muted">
-                        {sentAlbum.genre.join(", ") || "Unknown Genre"}
-                      </p>
-                    </div>
-                  </article>
-                ))}
-              </div>
+          <div className="flex-1 overflow-x-auto bg-palette-surface p-6">
+            <div className="grid w-max auto-cols-[minmax(18rem,22rem)] grid-flow-col grid-rows-6 gap-4">
+              {sentAlbums.map((sentAlbum, index) => (
+                <article key={`${sentAlbum.sentAt}-${index}`} className="flex min-h-24 gap-4 pb-4">
+                  <img
+                    src={sentAlbum.coverImage || defaultCoverImage}
+                    alt={`${sentAlbum.artist} - ${sentAlbum.title}`}
+                    className="h-20 w-20 shrink-0 rounded object-cover"
+                    loading="lazy"
+                  />
+                  <div className="min-w-0">
+                    <h3 className="font-serif font-semibold text-palette-paper">
+                      {sentAlbum.title}
+                    </h3>
+                    <p className="text-sm text-palette-muted">
+                      {sentAlbum.artist} ({sentAlbum.year})
+                    </p>
+                    <p className="mt-1 text-sm text-palette-muted">
+                      {sentAlbum.genre.join(", ") || "Unknown Genre"}
+                    </p>
+                  </div>
+                </article>
+              ))}
             </div>
+          </div>
 
-            <div className="flex justify-end p-6">
-              <button
-                type="button"
-                onClick={() => {
-                  setSentAlbums([]);
-                  setIsSentAlbumsModalOpen(false);
-                }}
-                className="text-sm text-palette-muted underline-offset-2 hover:text-palette-paper hover:underline"
-              >
-                Clear history
-              </button>
-            </div>
+          <div className="flex justify-end p-6">
+            <button
+              type="button"
+              onClick={() => {
+                setSentAlbums([]);
+                setIsSentAlbumsModalOpen(false);
+              }}
+              className="btn btn-ghost"
+            >
+              Clear history
+            </button>
+          </div>
         </aside>
-        <style>{`
-          .sent-albums-backdrop {
-            opacity: 0;
-            pointer-events: none;
-            transition: opacity 200ms ease;
-          }
-
-          .sent-albums-backdrop.is-open {
-            opacity: 1;
-            pointer-events: auto;
-          }
-
-          .sent-albums-sidebar {
-            transform: translateX(100%);
-            transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
-            visibility: hidden;
-          }
-
-          .sent-albums-sidebar.is-open {
-            transform: translateX(0);
-            visibility: visible;
-          }
-
-          @media (prefers-reduced-motion: reduce) {
-            .sent-albums-backdrop,
-            .sent-albums-sidebar {
-              transition: none;
-            }
-          }
-        `}</style>
       </>
 
       <DuplicateConfirmation
@@ -623,6 +589,7 @@ const FetchForm = () => {
           pendingCustomFormRef.current = null;
         }}
         onConfirm={() => void handleConfirmDuplicate()}
+        onCreateNew={() => void handleCreateNewDuplicate()}
       />
       <SuccessModal
         isOpen={isSuccessModalOpen}

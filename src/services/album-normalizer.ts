@@ -39,6 +39,11 @@ export const normalizeItunesResult = (result: any): StandardAlbum => {
       typeof result.releaseDate === "string"
         ? result.releaseDate.slice(0, 4)
         : undefined,
+    // iTunes sends e.g. "2019-05-17T07:00:00Z"; keep the date part.
+    releaseDate:
+      typeof result.releaseDate === "string"
+        ? result.releaseDate.slice(0, 10)
+        : undefined,
     genre: result.primaryGenreName ? [result.primaryGenreName] : undefined,
     coverImage: artworkUrl || placeholderCoverImage,
     source: "itunes",
@@ -57,6 +62,8 @@ export const normalizeDeezerResult = (result: any): StandardAlbum => {
       typeof result.release_date === "string"
         ? result.release_date.slice(0, 4)
         : undefined,
+    releaseDate:
+      typeof result.release_date === "string" ? result.release_date : undefined,
     genre: Array.isArray(genres)
       ? genres.map((genre: any) => genre.name).filter(Boolean)
       : undefined,

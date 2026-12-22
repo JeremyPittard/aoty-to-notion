@@ -1,10 +1,20 @@
 export type SearchSource = "discogs" | "itunes" | "deezer";
 
+export const searchSources: SearchSource[] = ["deezer", "itunes", "discogs"];
+
+export const sourceLabels: Record<SearchSource, string> = {
+  discogs: "Discogs",
+  itunes: "iTunes",
+  deezer: "Deezer",
+};
+
 export interface StandardAlbum {
   id: string;
   title: string;
   artist: string;
   year?: string;
+  /** Full release date as YYYY-MM-DD, when the source provides one. */
+  releaseDate?: string;
   genre?: string[];
   coverImage: string;
   source: SearchSource;
@@ -22,6 +32,7 @@ export interface SentAlbum {
   year: string;
   genre: string[];
   coverImage?: string;
+  source?: SearchSource;
   sentAt: string;
 }
 

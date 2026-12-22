@@ -1,12 +1,31 @@
 import { useRef, useState, type FormEvent } from "react";
 import type { SentAlbum, StandardAlbum } from "../../types/album";
+import { sourceLabels } from "../../types/album";
 import {
   sendToNotion,
   type NotionAlbumInput,
   type NotionDuplicate,
 } from "../../services/notion";
+import BusyDots from "../busy-dots";
+import Modal from "../modal";
+import TextField from "../text-field";
 import DuplicateConfirmation from "../duplicate-confirmation";
 import SuccessModal from "../success-modal";
+
+/** "2019-05-17" -> "17 May 2019". Returns undefined for anything else. */
+const formatReleaseDate = (value?: string) => {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+
+  const date = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return undefined;
+
+  return date.toLocaleDateString("en-AU", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+};
 
 type AlbumCardProps = {
   album?: StandardAlbum;
@@ -24,8 +43,13 @@ const AlbumCard = ({ album, skeleton, onSent }: AlbumCardProps) => {
 
   if (skeleton) {
     return (
-      <article className="group grid h-64 max-w-2xl animate-pulse overflow-hidden border-b border-palette-line bg-transparent text-palette-muted">
-        <div className="block h-full w-full animate-pulse bg-palette-gray"></div>
+      <article className="grid animate-pulse grid-cols-[7rem_1fr] gap-5 border-b border-palette-line py-6 sm:grid-cols-[10rem_1fr]">
+        <div className="aspect-square w-full rounded bg-palette-gray" />
+        <div className="flex flex-col gap-3 pt-2">
+          <div className="h-3 w-1/3 rounded bg-palette-gray" />
+          <div className="h-6 w-2/3 rounded bg-palette-gray" />
+          <div className="h-3 w-1/2 rounded bg-palette-gray" />
+        </div>
       </article>
     );
   }
@@ -33,6 +57,9 @@ const AlbumCard = ({ album, skeleton, onSent }: AlbumCardProps) => {
   if (!album) return null;
 
   const genres = album.genre || [];
+  const meta = [formatReleaseDate(album.releaseDate) || album.year, genres.join(", ") || "Unknown Genre"]
+    .filter(Boolean)
+    .join(" · ");
 
   const recordSentAlbum = (sentAlbum: NotionAlbumInput) => {
     onSent?.({
@@ -120,55 +147,70 @@ const AlbumCard = ({ album, skeleton, onSent }: AlbumCardProps) => {
     }
   };
 
+  const handleCreateNewDuplicate = async () => {
+    if (!duplicate) return;
+
+    setIsSending(true);
+    try {
+      const result = await sendToNotion(duplicate.proposed, undefined, { force: true });
+      if (result.outcome === "duplicate") return;
+      finishSend(result.album, "sent");
+    } catch (error) {
+      console.error("Error creating Notion album:", error);
+      alert("Failed to send to Notion. Check console for details.");
+    } finally {
+      setIsSending(false);
+    }
+  };
+
   return (
-    <article className="group grid h-64 max-w-2xl grid-cols-1 overflow-hidden border-b border-palette-line bg-transparent text-palette-muted md:grid-cols-8">
-      <div className="col-span-3 overflow-hidden">
+    <article className="anim-card group grid grid-cols-[7rem_1fr] gap-5 border-b border-palette-line py-6 sm:grid-cols-[10rem_1fr]">
+      <div className="overflow-hidden rounded">
         <img
           src={album.coverImage}
-          className="h-52 md:h-full w-full object-cover transition duration-700 ease-out group-hover:scale-105"
+          className="aspect-square w-full object-cover transition duration-700 ease-out group-hover:scale-105"
           alt={`${album.artist} - ${album.title}`}
           loading="lazy"
         />
       </div>
-      <div className="flex flex-col justify-center p-6 col-span-5">
-        <small className="mb-4 font-medium">{album.artist}</small>
-        <h3 className="text-balance font-serif text-xl font-medium text-palette-paper lg:text-2xl">
+
+      <div className="flex min-w-0 flex-col">
+        <p className="text-xs font-medium uppercase tracking-wide text-palette-muted">
+          {album.artist}
+        </p>
+        <h3 className="mt-1 text-balance font-serif text-xl font-medium text-palette-paper sm:text-2xl">
           {album.title}
         </h3>
-        <p className="my-4 max-w-lg text-pretty text-sm">
-          {genres.join(", ") || "Unknown Genre"}
-        </p>
-        {album.year && (
-          <p className="mb-2 text-xs text-palette-muted">{album.year}</p>
-        )}
-        <div className="mb-4 flex items-center space-x-2">
+        <p className="mt-2 text-sm text-palette-muted">{meta}</p>
+
+        <div className="mt-3 flex">
           <span
-            className={`rounded-full px-2 py-1 text-xs ${
-              album.source === "discogs"
-                ? "bg-palette-gray text-palette-paper"
-                : "bg-palette-paper text-palette-ink"
-            }`}
+            className={`badge ${album.source === "discogs" ? "badge-default" : "badge-accent"}`}
           >
-            {album.source === "discogs"
-              ? "Discogs"
-              : album.source === "itunes"
-                ? "iTunes"
-                : "Deezer"}
+            {sourceLabels[album.source]}
           </span>
         </div>
-        <div className="mt-auto flex flex-wrap gap-4">
+
+        <div className="mt-auto flex flex-wrap items-center gap-5 pt-4">
           <button
             onClick={() => void sendAlbum(album)}
             disabled={isSending}
-            className="send-custom-link w-fit font-medium text-palette-paper disabled:cursor-wait disabled:opacity-50"
+            className="btn btn-link"
             type="button"
           >
-            {isSending ? "Sending..." : "Send It!"}
+            {isSending ? (
+              <>
+                Sending
+                <BusyDots />
+              </>
+            ) : (
+              "Send It!"
+            )}
           </button>
           <button
             onClick={() => setIsCustomModalOpen(true)}
             disabled={isSending}
-            className="send-custom-link w-fit font-medium text-palette-muted disabled:opacity-50"
+            className="btn btn-ghost"
             type="button"
           >
             Edit
@@ -177,11 +219,7 @@ const AlbumCard = ({ album, skeleton, onSent }: AlbumCardProps) => {
       </div>
 
       {isCustomModalOpen && (
-        <dialog
-          open
-          aria-labelledby="custom-album-title"
-          className="app-modal fixed inset-0 z-10 m-auto w-[calc(100%-2rem)] max-w-md rounded border border-palette-line p-0 shadow-xl"
-        >
+        <Modal labelledBy="custom-album-title">
           <form onSubmit={handleSendCustom} className="flex flex-col gap-4 p-6">
             <div>
               <h2 id="custom-album-title" className="font-serif text-xl font-bold">
@@ -192,88 +230,78 @@ const AlbumCard = ({ album, skeleton, onSent }: AlbumCardProps) => {
               </p>
             </div>
 
-            <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="albumName">
-              Album Name
-              <input
-                id="albumName"
-                name="albumName"
-                type="text"
-                required
-                autoFocus
-                defaultValue={album.title}
-                className="rounded border border-palette-line bg-palette-surface p-2 font-normal text-palette-paper"
-              />
-            </label>
+            <TextField
+              id="albumName"
+              name="albumName"
+              type="text"
+              label="Album Name"
+              required
+              autoFocus
+              defaultValue={album.title}
+            />
 
-            <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="bandName">
-              Band Name
-              <input
-                id="bandName"
-                name="bandName"
-                type="text"
-                required
-                defaultValue={album.artist}
-                className="rounded border border-palette-line bg-palette-surface p-2 font-normal text-palette-paper"
-              />
-            </label>
+            <TextField
+              id="bandName"
+              name="bandName"
+              type="text"
+              label="Band Name"
+              required
+              defaultValue={album.artist}
+            />
 
-            <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="year">
-              Year
-              <input
-                id="year"
-                name="year"
-                type="text"
-                inputMode="numeric"
-                required
-                pattern="[0-9]{4}"
-                title="Enter a four-digit year"
-                defaultValue={album.year || new Date().getFullYear().toString()}
-                className="rounded border border-palette-line bg-palette-surface p-2 font-normal text-palette-paper"
-              />
-            </label>
+            <TextField
+              id="year"
+              name="year"
+              type="text"
+              label="Year"
+              inputMode="numeric"
+              required
+              pattern="[0-9]{4}"
+              title="Enter a four-digit year"
+              defaultValue={album.year || new Date().getFullYear().toString()}
+            />
 
-            <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="genre">
-              Genre <span className="font-normal text-palette-muted">(optional)</span>
-              <input
-                id="genre"
-                name="genre"
-                type="text"
-                defaultValue={album.genre?.join(", ")}
-                className="rounded border border-palette-line bg-palette-surface p-2 font-normal text-palette-paper"
-              />
-            </label>
+            <TextField
+              id="genre"
+              name="genre"
+              type="text"
+              label="Genre"
+              hint="optional"
+              defaultValue={album.genre?.join(", ")}
+            />
 
-            <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="coverImage">
-              Album cover URL <span className="font-normal text-palette-muted">(optional)</span>
-              <input
-                id="coverImage"
-                name="coverImage"
-                type="url"
-                defaultValue={album.coverImage}
-                placeholder="https://example.com/cover.jpg"
-                className="rounded border border-palette-line p-2 font-normal"
-              />
-            </label>
+            <TextField
+              id="coverImage"
+              name="coverImage"
+              type="url"
+              label="Album cover URL"
+              hint="optional"
+              defaultValue={album.coverImage}
+              placeholder="https://example.com/cover.jpg"
+            />
 
             <div className="mt-2 flex justify-end gap-3">
               <button
                 type="button"
                 onClick={() => setIsCustomModalOpen(false)}
                 disabled={isSending}
-                className="rounded border border-palette-line px-4 py-2 hover:bg-palette-surface disabled:cursor-not-allowed disabled:opacity-50"
+                className="btn btn-secondary"
               >
                 Cancel
               </button>
-              <button
-                type="submit"
-                disabled={isSending}
-                className="rounded bg-palette-paper px-4 py-2 text-palette-ink hover:bg-palette-highlight disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {isSending ? "Sending..." : "Send to Notion"}
+              <button type="submit" disabled={isSending} className="btn btn-primary">
+                {isSending ? (
+                  <>
+                    Sending
+                    <BusyDots />
+                  </>
+                ) : (
+                  "Send to Notion"
+                )}
               </button>
             </div>
           </form>
-        </dialog>
+        </Modal>
       )}
 
       <DuplicateConfirmation
@@ -284,6 +312,7 @@ const AlbumCard = ({ album, skeleton, onSent }: AlbumCardProps) => {
           pendingCustomFormRef.current = null;
         }}
         onConfirm={() => void handleConfirmDuplicate()}
+        onCreateNew={() => void handleCreateNewDuplicate()}
       />
       <SuccessModal
         isOpen={isSuccessModalOpen}

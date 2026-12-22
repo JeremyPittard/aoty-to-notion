@@ -1,10 +1,14 @@
 import type { NotionDuplicate } from "../../services/notion";
+import BusyDots from "../busy-dots";
+import Modal from "../modal";
 
 type DuplicateConfirmationProps = {
   duplicate: NotionDuplicate | null;
   isUpdating: boolean;
   onCancel: () => void;
   onConfirm: () => void;
+  /** Creates a new Notion entry even though a similar one exists. */
+  onCreateNew: () => void;
 };
 
 type ComparisonRow = {
@@ -19,11 +23,18 @@ const DuplicateConfirmation = ({
   isUpdating,
   onCancel,
   onConfirm,
+  onCreateNew,
 }: DuplicateConfirmationProps) => {
   if (!duplicate) return null;
 
   const { existing, proposed } = duplicate;
   const rows: ComparisonRow[] = [
+    {
+      label: "Board column",
+      existing: existing.status || "Not set",
+      proposed: "Unchanged",
+      willReplace: false,
+    },
     { label: "Artist", existing: existing.artist, proposed: proposed.artist },
     { label: "Album", existing: existing.title, proposed: proposed.title },
     {
@@ -59,19 +70,17 @@ const DuplicateConfirmation = ({
   );
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4">
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="duplicate-confirmation-title"
-        className="app-modal-panel max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-lg border border-palette-line p-6 shadow-2xl"
-      >
+    <Modal
+      labelledBy="duplicate-confirmation-title"
+      panelClassName="max-w-3xl p-6"
+      zIndex="z-[60]"
+    >
         <h2 id="duplicate-confirmation-title" className="font-serif text-xl font-bold">
           {hasChanges ? "Album already exists" : "Album already in Notion"}
         </h2>
         <p className="mt-2 text-sm text-palette-muted">
           {hasChanges
-            ? "Review current and proposed values. Fields marked Replace will be overwritten. Notion status will stay unchanged."
+            ? "Review current and proposed values. Fields marked Replace will be overwritten. The board column will stay unchanged."
             : "No new information to apply. Existing listing will stay unchanged."}
         </p>
 
@@ -112,28 +121,42 @@ const DuplicateConfirmation = ({
             ? "Confirming overwrites changed fields shown above. Fields marked No change and other Notion fields stay unchanged."
             : "No fields will be overwritten."}
         </p>
-        <div className="mt-6 flex justify-end gap-3">
+        <div className="mt-6 flex flex-wrap justify-end gap-3">
           <button
             type="button"
             onClick={onCancel}
             disabled={isUpdating}
-            className="rounded border border-palette-line px-4 py-2 hover:bg-palette-surface disabled:cursor-not-allowed disabled:opacity-50"
+            className="btn btn-secondary"
           >
             {hasChanges ? "Cancel" : "Done"}
+          </button>
+          <button
+            type="button"
+            onClick={onCreateNew}
+            disabled={isUpdating}
+            className="btn btn-secondary"
+          >
+            Create new entry anyway
           </button>
           {hasChanges && (
             <button
               type="button"
               onClick={onConfirm}
               disabled={isUpdating}
-              className="rounded bg-palette-paper px-4 py-2 font-medium text-palette-ink hover:bg-palette-highlight disabled:cursor-wait disabled:opacity-50"
+              className="btn btn-primary"
             >
-              {isUpdating ? "Updating..." : "Update listing"}
+              {isUpdating ? (
+                <>
+                  Updating
+                  <BusyDots />
+                </>
+              ) : (
+                "Update listing"
+              )}
             </button>
           )}
         </div>
-      </section>
-    </div>
+    </Modal>
   );
 };
 

@@ -17,6 +17,8 @@ export type NotionListing = {
   year: string;
   genre: string;
   coverImage: string;
+  /** Board column, i.e. the Notion Status property (e.g. "Queue"). */
+  status: string;
 };
 
 export type NotionDuplicate = {
@@ -32,13 +34,15 @@ export type NotionSendResult =
 export const sendToNotion = async (
   album: NotionAlbumInput,
   update?: { pageId: string; expected: NotionListing },
+  options?: { force?: boolean },
 ): Promise<NotionSendResult> => {
   const response = await fetch("/api/notion", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ album, update }),
+    // force skips the duplicate check and always creates a new page.
+    body: JSON.stringify({ album, update, force: options?.force === true }),
   });
 
   const result = await response.json().catch(() => null);
