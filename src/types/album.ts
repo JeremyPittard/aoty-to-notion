@@ -2,6 +2,16 @@ export type SearchSource = "discogs" | "itunes" | "deezer";
 
 export const searchSources: SearchSource[] = ["deezer", "itunes", "discogs"];
 
+const recordTypeLabels: Record<string, string> = {
+  album: "Album",
+  ep: "EP",
+  single: "Single",
+  compile: "Compilation",
+};
+
+export const recordTypeLabel = (recordType?: string) =>
+  recordType ? (recordTypeLabels[recordType] ?? recordType) : undefined;
+
 export const sourceLabels: Record<SearchSource, string> = {
   discogs: "Discogs",
   itunes: "iTunes",
@@ -15,6 +25,11 @@ export interface StandardAlbum {
   year?: string;
   /** Full release date as YYYY-MM-DD, when the source provides one. */
   releaseDate?: string;
+  /** Link to the album on the source's website, when available. */
+  url?: string;
+  /** Source's release type, e.g. "album", "ep" or "single" (Deezer). */
+  recordType?: string;
+  trackCount?: number;
   genre?: string[];
   coverImage: string;
   source: SearchSource;

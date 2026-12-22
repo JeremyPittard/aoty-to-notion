@@ -1,6 +1,6 @@
 import type { StandardAlbum } from "../types/album";
 
-const placeholderCoverImage =
+export const placeholderCoverImage =
   "https://images.placeholders.dev/?width=300&height=300&text=No+Cover";
 
 export const normalizeDiscogsResult = (result: any): StandardAlbum => {
@@ -71,6 +71,9 @@ export const normalizeDeezerResult = (result: any): StandardAlbum => {
       result.cover_xl || result.cover_big || result.cover || placeholderCoverImage,
     source: "deezer",
     deezerAlbumId: result.id,
+    url: typeof result.link === "string" ? result.link : undefined,
+    recordType: typeof result.record_type === "string" ? result.record_type : undefined,
+    trackCount: typeof result.nb_tracks === "number" ? result.nb_tracks : undefined,
   };
 };
 

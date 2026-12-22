@@ -7,6 +7,9 @@ import Layout from "../layouts/Layout.astro";
   <main class="mx-auto min-h-screen max-w-2xl px-4 pb-16">
     <header class="mb-10 mt-16 border-b border-palette-line pb-6 text-center">
       <h1 class="font-serif text-4xl font-medium text-palette-paper">Album Fetchererer</h1>
+      <a href="/discover" class="mt-4 inline-block text-sm text-palette-muted hover:text-palette-paper">
+        Discover new albums →
+      </a>
     </header>
     <FetchForm client:only="react" />
   </main>

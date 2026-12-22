@@ -6,56 +6,19 @@ import {
   type NotionAlbumInput,
   type NotionListing,
 } from "../../services/notion";
-import { getNotionPropertyText } from "../../services/notion-properties";
 import { albumDistance } from "../../services/notion-matching";
-
-type NotionText = {
-  plain_text?: string;
-  text?: { content?: string };
-};
-
-type NotionProperty = {
-  title?: NotionText[];
-  rich_text?: NotionText[];
-  status?: { name?: string } | null;
-};
-
-type NotionPage = {
-  id: string;
-  parent?: { database_id?: string };
-  properties?: Record<string, NotionProperty>;
-  cover?: {
-    external?: { url?: string };
-    file?: { url?: string };
-  } | null;
-};
-
-type NotionQueryResult = {
-  results?: NotionPage[];
-  has_more?: boolean;
-  next_cursor?: string | null;
-};
+import {
+  getListing,
+  notionRequest,
+  type NotionPage,
+  type NotionQueryResult,
+} from "../../services/notion-board";
 
 const jsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
     headers: { "Content-Type": "application/json" },
   });
-
-const getListing = (page: NotionPage): NotionListing => {
-  const properties = page.properties ?? {};
-  const name = getNotionPropertyText(properties.Name);
-  return {
-    id: page.id,
-    name,
-    artist: getNotionPropertyText(properties.Artist),
-    title: getNotionPropertyText(properties.Title) || name,
-    year: getNotionPropertyText(properties.tags),
-    genre: getNotionPropertyText(properties.Genre),
-    coverImage: page.cover?.external?.url ?? page.cover?.file?.url ?? "",
-    status: properties.Status?.status?.name ?? "",
-  };
-};
 
 const normalizePageId = (value: string) => value.replaceAll("-", "").toLowerCase();
 
@@ -126,34 +89,6 @@ const getUpdateProperties = (album: NotionAlbumInput) => ({
     ? { tags: { rich_text: [{ text: { content: album.year } }] } }
     : {}),
 });
-
-const notionRequest = async (path: string, method: string, body?: unknown) => {
-  const response = await fetch(`https://api.notion.com/v1/${path}`, {
-    method,
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${import.meta.env.NOTION_TOKEN}`,
-      "Notion-Version": "2022-06-28",
-    },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
-
-  const responseText = await response.text();
-  let result: Record<string, unknown> = {};
-  try {
-    result = responseText ? (JSON.parse(responseText) as Record<string, unknown>) : {};
-  } catch {
-    throw new Error("Notion returned an invalid response.");
-  }
-
-  if (!response.ok) {
-    const message =
-      typeof result.message === "string" ? result.message : response.statusText;
-    throw new Error(`Notion request failed (${response.status}): ${message}`);
-  }
-
-  return result;
-};
 
 /**
  * Scans the whole board for the closest fuzzy match. A full scan (rather than

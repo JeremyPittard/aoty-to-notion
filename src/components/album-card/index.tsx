@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
 import type { SentAlbum, StandardAlbum } from "../../types/album";
-import { sourceLabels } from "../../types/album";
+import { recordTypeLabel, sourceLabels } from "../../types/album";
 import {
   sendToNotion,
   type NotionAlbumInput,
@@ -31,9 +31,11 @@ type AlbumCardProps = {
   album?: StandardAlbum;
   skeleton?: boolean;
   onSent?: (album: SentAlbum) => void;
+  /** Optional line explaining why the album is shown, e.g. on Discover. */
+  note?: string;
 };
 
-const AlbumCard = ({ album, skeleton, onSent }: AlbumCardProps) => {
+const AlbumCard = ({ album, skeleton, onSent, note }: AlbumCardProps) => {
   const [isCustomModalOpen, setIsCustomModalOpen] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
@@ -183,13 +185,23 @@ const AlbumCard = ({ album, skeleton, onSent }: AlbumCardProps) => {
         </h3>
         <p className="mt-2 text-sm text-palette-muted">{meta}</p>
 
-        <div className="mt-3 flex">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           <span
             className={`badge ${album.source === "discogs" ? "badge-default" : "badge-accent"}`}
           >
             {sourceLabels[album.source]}
           </span>
+          {recordTypeLabel(album.recordType) && (
+            <span className="badge badge-default">{recordTypeLabel(album.recordType)}</span>
+          )}
+          {album.trackCount !== undefined && (
+            <span className="text-xs text-palette-muted">
+              {album.trackCount} {album.trackCount === 1 ? "track" : "tracks"}
+            </span>
+          )}
         </div>
+
+        {note && <p className="mt-2 text-xs italic text-palette-muted">{note}</p>}
 
         <div className="mt-auto flex flex-wrap items-center gap-5 pt-4">
           <button
@@ -215,6 +227,16 @@ const AlbumCard = ({ album, skeleton, onSent }: AlbumCardProps) => {
           >
             Edit
           </button>
+          {album.url && (
+            <a
+              href={album.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-ghost"
+            >
+              Open on {sourceLabels[album.source]} ↗
+            </a>
+          )}
         </div>
       </div>
 
